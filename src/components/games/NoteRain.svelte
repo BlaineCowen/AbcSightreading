@@ -263,12 +263,13 @@
     phase = "setup";
   }
 
-  /** The key that answers a letter: its own letter, or in solfège the syllable's first letter (s is sol), so d r m f s l t in any key. */
-  const hintOf = (l: Letter) => (roundSetup.names === "solfege" ? nameOf(l, "solfege", roundSetup.key)[0]! : l.toLowerCase());
+  /** The number row answers: 1 is the first button, and so on up (Blaine, 22 November 2026: "just have it be the number row"). */
   function keydown(e: KeyboardEvent) {
     if (phase !== "play" || (e.target as HTMLElement)?.closest("input, select, textarea")) return;
-    const k = e.key.toLowerCase();
-    const l = letters.find((x) => hintOf(x) === k);
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // The digit itself (numpad too), or the key's place on the row whatever the layout prints (AZERTY's 1 is &).
+    const n = /^[1-9]$/.test(e.key) ? Number(e.key) : /^Digit[1-9]$/.test(e.code) ? Number(e.code.slice(5)) : 0;
+    const l = n ? letters[n - 1] : undefined;
     if (l && letters.includes(l)) {
       e.preventDefault();
       pressed = l;
@@ -373,7 +374,7 @@
     {/if}
     {#if phase === "setup"}
       <button class="sr-btn start" on:click={start} disabled={!!problem} data-rain-start><Play size={18} /> Start</button>
-      <p class="text-xs text-sr-muted text-center">Name the lowest note before it lands. Three strikes. The {setup.names === "solfege" ? "keys d r m f s l t" : "letter keys"} answer.</p>
+      <p class="text-xs text-sr-muted text-center">Name the lowest note before it lands. Three strikes. The number keys 1 to {lettersOf(setup).length} answer, in the buttons' order.</p>
     {/if}
   {:else}
     <div class="hud" bind:this={hud}>
@@ -406,7 +407,7 @@
     <div class="answers" role="group" aria-label="Name the note" style="--n: {letters.length}">
       {#each letters as l, i}
         <button class="ans" class:solfege={roundSetup.names === "solfege"} class:pressed={pressed === l} disabled={locked} on:click={() => answer(l)} data-letter={l}>
-          <span class="k" aria-hidden="true">{hintOf(l)}</span>{nameOf(l, roundSetup.names, roundSetup.key)}
+          <span class="k" aria-hidden="true">{i + 1}</span>{nameOf(l, roundSetup.names, roundSetup.key)}
         </button>
       {/each}
     </div>

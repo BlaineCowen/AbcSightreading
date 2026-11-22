@@ -313,8 +313,10 @@ its ideas, not ported (its question makers use Math.random; these are seeded).
   not C, so older setups and assignments read the same): the cards carry its
   key signature, the letters say what it makes them (F♯ in G), and solfège is
   movable do, the tonic is do (G is do, F♯ is ti; asked, not fixed do). The
-  buttons run up the scale from do; the keys d r m f s l t answer in any key
-  (`hintOf`). The drawings get a viewBox and fill the card (E♭'s three flats
+  buttons run up the scale from do. The number row answers, 1 for the first
+  button and up (22 November, Blaine: "just have it be the number row"; it
+  was the letters, or d r m f s l t, before), by `e.key` or `e.code` so the
+  numpad and AZERTY work too. The drawings get a viewBox and fill the card (E♭'s three flats
   ran off a phone's card). **30-second storm** is round `sprint`
   (`roundMs`); it doubles every 20 s, not 40 (`doubleSecondsOf`; Blaine: "scale
   faster in the 30 s version"), and its last 10 s rush, doubling every 6 s
