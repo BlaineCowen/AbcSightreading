@@ -23,6 +23,8 @@
   export let beatsPerBar = 4;
   /** After a round: each note's mark by its cursor (right, close, miss). */
   export let marks: Map<number, "right" | "close" | "miss"> | null = null;
+  /** After a round: each tap just where it was graded, and how long it was held (game-score.ts tapMarks). */
+  export let taps: TapMark[] | null = null;
   export let paper: HTMLElement | null = null;
   /** Changes each time the music is drawn again, to measure it again. */
   export let drawn = 0;
@@ -31,16 +33,20 @@
   import { beatLabel } from "../../lib/games/beat-label";
   import { drawnLines, lineOf } from "../../lib/games/rhythm-marks";
   import { onDestroy } from "svelte";
+  import type { TapMark } from "../../lib/games/game-score";
 
   type Row = { from: number; to: number; top: number; left: number; width: number; at: number[]; x: number[]; bars: number[]; barAt: number[] };
   let box: HTMLDivElement;
   let rows: Row[] = [];
   let beatNow = -1;
 
-  /** A beat's x on a row: between the measured points, in proportion. */
+  /** A beat's x on a row: between the measured points, in proportion (a tap just before the first note, a little before it). */
   function px(r: Row, b: number) {
     const { at, x } = r;
-    if (b <= at[0]!) return x[0]!;
+    if (b <= at[0]!) {
+      const slope = at.length > 1 ? (x[1]! - x[0]!) / (at[1]! - at[0]!) : 0;
+      return x[0]! - Math.min(6, (at[0]! - b) * slope);
+    }
     for (let i = 1; i < at.length; i++) {
       if (b <= at[i]!) return x[i - 1]! + ((b - at[i - 1]!) / (at[i]! - at[i - 1]!)) * (x[i]! - x[i - 1]!);
     }
@@ -108,6 +114,24 @@
   }
   $: playing = rows.findIndex((r) => beatNow >= r.from && beatNow < r.to);
 
+  /**
+   * The taps on row i: each at its own x, with the line it was held for (to
+   * the row's end when it ran on past it). A tap is on the row its beat is in;
+   * one just before the first note, on the first row, and one after the last, on the last.
+   */
+  function tapsOn(r: Row, i: number, taps: TapMark[] | null, count: number) {
+    if (!taps) return [];
+    const last = count - 1;
+    return taps
+      .filter((t) => (t.beat >= r.from || i === 0) && (t.beat < r.to || i === last))
+      .map((t) => {
+        const x = px(r, t.beat);
+        const end = t.up === null ? r.to : Math.min(t.up, r.to);
+        const w = px(r, end) - x;
+        return { ...t, x, hold: t.up !== null && t.up - t.beat < 0.3 ? 0 : Math.max(0, w) };
+      });
+  }
+
   /** The pieces of a note or rest on a row (a held note can run onto the next line). */
   const pieces = (r: Row, start: number, len: number) => {
     const a = Math.max(start, r.from);
@@ -140,6 +164,10 @@
           >{#if beats && p.first}<i>{beatLabel(n.len)}</i>{/if}</span>
         {/each}
       {/each}
+      {#each tapsOn(r, i, taps, rows.length) as t}
+        {#if t.hold}<span class="held {t.kind}" style="left: {t.x - r.left}px; width: {t.hold}px"></span>{/if}
+        <span class="tap {t.kind}" style="left: {t.x - r.left}px" data-lane-tap={t.kind} data-tap-beat={t.beat.toFixed(3)}></span>
+      {/each}
       {#if playing === i}<span class="head" style="left: {px(r, beatNow) - r.left}px"></span>{/if}
     </div>
   {/each}
@@ -157,5 +185,14 @@
   .pill.close { background: #e0a100; }
   .pill.miss { background: #e5484d; }
   .rest { position: absolute; top: calc(10px * var(--k)); height: calc(14px * var(--k)); border-radius: 999px; border: 2px dashed var(--sr-hairline-2); }
+  /* A tap: a dark line through the row just where it came, its cap coloured by how it was graded. */
+  .tap { position: absolute; top: calc(-6px * var(--k)); bottom: calc(-6px * var(--k)); width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--sr-ink); z-index: 2; }
+  .tap::before { content: ""; position: absolute; left: 50%; top: calc(-9px * var(--k)); width: calc(11px * var(--k)); height: calc(11px * var(--k)); transform: translateX(-50%); border-radius: 999px; border: 2px solid var(--sr-paper); background: var(--sr-faint); }
+  .tap.right::before { background: #2fb383; }
+  .tap.close::before, .tap.short::before { background: #e0a100; }
+  .tap.extra { background: var(--sr-danger); }
+  .tap.extra::before { background: var(--sr-danger); }
+  /* How long it was held: a line along the row's foot. */
+  .held { position: absolute; bottom: calc(2px * var(--k)); height: calc(4px * var(--k)); border-radius: 999px; background: color-mix(in srgb, var(--sr-ink) 55%, transparent); z-index: 1; }
   .head { position: absolute; top: 0; bottom: 0; width: calc(3px * var(--k)); margin-left: calc(-1.5px * var(--k)); border-radius: 2px; background: var(--sr-ink); }
 </style>

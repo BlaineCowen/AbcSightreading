@@ -28,7 +28,7 @@
   import RhythmLaneStill from "./RhythmLaneStill.svelte";
   import { GAME_BARS, GAME_TEMPOS, RHYTHM_LEVELS, customLevel, levelNews, roundParams, rhythmLevel } from "../../lib/games/rhythm-levels";
   import { bookClicks, gameAudio, loadClicks } from "../../lib/games/game-audio";
-  import { scoreRhythm, type Press, type RhythmScore } from "../../lib/games/game-score";
+  import { scoreRhythm, tapMarks, type Press, type RhythmScore } from "../../lib/games/game-score";
   import { afterRound, blockName, teamsForStart } from "../../lib/games/host-game";
   import { drawnLines, markNotes, markShares, noteShares, roundLayout } from "../../lib/games/rhythm-marks";
   import { createFullscreen } from "../../lib/fullscreen";
@@ -113,6 +113,8 @@
   $: laneNotes = exercise ? exercise.schedule.notes.map((n) => ({ start: n.startUnits / exercise!.beatUnits, len: n.lengthUnits / exercise!.beatUnits, cursor: n.cursor })) : [];
   $: laneRests = exercise ? exercise.schedule.rests.map((r) => ({ start: r.startUnits / exercise!.beatUnits, len: r.lengthUnits / exercise!.beatUnits, cursor: r.cursor })) : [];
   /** A finished solo round's marks on the lane, by note. */
+  /** The same round's taps, each just where it came (Blaine: "exactly where the wrong click happened"). */
+  $: laneTaps = solo && round && exercise ? tapMarks(solo, presses, round, exercise.beatUnits) : null;
   $: laneMarks = solo ? new Map(solo.result.notes.map((n) => [n.cursor, n.missed ? "miss" : n.rhythm >= 90 ? "right" : "close"] as const)) : null;
 
   type Exercise = { abc: string; bars: number; meter: string; beatsPerBar: number; beatUnits: number; schedule: ReturnType<typeof gradeSchedule> };
@@ -763,7 +765,7 @@
       <div class="music">
         <div class="paper" bind:this={paper}></div>
         {#if laneMode === "still" && exercise}
-          <RhythmLaneStill bind:this={lane} notes={laneNotes} rests={laneRests} totalBeats={exercise.bars * exercise.beatsPerBar} beatsPerBar={exercise.beatsPerBar} marks={laneMarks} {paper} drawn={drawnCount} beats={showBeats} />
+          <RhythmLaneStill bind:this={lane} notes={laneNotes} rests={laneRests} totalBeats={exercise.bars * exercise.beatsPerBar} beatsPerBar={exercise.beatsPerBar} marks={laneMarks} taps={laneTaps} {paper} drawn={drawnCount} beats={showBeats} />
         {/if}
       </div>
       {#if laneMode === "scroll" && exercise}
@@ -793,7 +795,7 @@
         {#if tally.short}
           <p class="short-note">Hold a half note down at least a beat, a dotted half two.</p>
         {/if}
-        <p class="key-note">On the music: an arrow shows a tap that came early or late, and how far; a cross, an extra tap.</p>
+        <p class="key-note">On the music: an arrow shows a tap that came early or late, and how far; a cross, an extra tap.{#if laneMode === "still"}{" "}On the bars: a line for each tap, just where it came (red, an extra one), and how long it was held.{/if}</p>
       </div>
     {/if}
   {/if}

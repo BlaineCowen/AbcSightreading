@@ -423,6 +423,19 @@ screen show better feedback like when they clicked"):**
   marks again after a redraw (lane changed, phone turned). Class mode and the
   students' devices are unchanged.
 
+**22 November 2026 (Blaine: "I want to see on the bars like exactly where
+the wrong click happened not just late or early"):** after a round the still
+lane (`RhythmLaneStill.svelte`, `taps` prop) draws every tap at the beat it
+was graded at: a dark line through the row with a cap coloured as graded
+(green in time, amber early or late or let go too soon, red line and cap for
+an extra tap, grey for one not graded, a double tap taken as one), and a
+grey line along the row's foot from press to release when held 0.3 beats or
+more. `tapMarks` (game-score.ts) puts each press back on the graded clock:
+`RhythmScore.offsetMs` is the lag plus any lateness forgiven, so a tap lines
+up with the note it was matched to (`start + onsetBeats`) or its stray.
+A tap early for the next line's first note shows on the line it fell in.
+The scrolling lane does not show them yet.
+
 ## Catch the tune (`CatchTheTune.svelte`, `TuneGrid.svelte`)
 
 **4 November 2026 (Blaine's notes on the dev site):**

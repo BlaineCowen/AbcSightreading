@@ -17,6 +17,8 @@ export type RhythmScore = {
   /** The lag taken off, ms, and where it came from. */
   lag: number;
   lagFrom: "count-in" | "room" | "steady" | "device";
+  /** All that was taken off each tap before it was graded, ms: the lag, and any lateness forgiven (`tapMarks` puts the taps back where they were graded). */
+  offsetMs: number;
   /** Long notes let go too soon (`gradeHolds`), by cursor; absent when holds were not checked. */
   short?: number[];
 };
@@ -102,9 +104,35 @@ export function scoreRhythm(o: {
     const held = gradeHolds(result.notes, o.presses, { t0: t.musicAt, bpm: o.round.bpm, beatUnits: o.beatUnits, latencyMs: known ?? 0, forgivenMs: result.forgivenMs });
     const beats = scoreByBeats(held.notes, result.strays, o.beatUnits);
     const graded: ClapResult = { ...result, notes: held.notes, ...beats, letter: letterFor(beats.rhythm) };
-    return { points: graded.rhythm, result: graded, lag: Math.min(LAG_MAX_MS, lag), lagFrom, short: held.short };
+    return { points: graded.rhythm, result: graded, lag: Math.min(LAG_MAX_MS, lag), lagFrom, offsetMs: (known ?? 0) + result.forgivenMs, short: held.short };
   }
-  return { points: result.rhythm, result, lag: Math.min(LAG_MAX_MS, lag), lagFrom };
+  return { points: result.rhythm, result, lag: Math.min(LAG_MAX_MS, lag), lagFrom, offsetMs: (known ?? 0) + result.forgivenMs };
+}
+
+/** A tap after the round, where it was graded: in time, early or late, a long note let go too soon, an extra tap, or not graded (a double tap taken as one). */
+export type TapMark = { beat: number; up: number | null; kind: "right" | "close" | "short" | "extra" | "other" };
+
+/**
+ * Each tap of a round at the beat it was graded at (Blaine, 22 November
+ * 2026: "I want to see on the bars exactly where the wrong click happened"),
+ * in beats from the first note, with where it was let go. The count-in's taps
+ * are left out. A tap is the note's it was matched to, or a stray.
+ */
+export function tapMarks(score: RhythmScore, presses: Press[], round: RhythmRound, beatUnits: number): TapMark[] {
+  const t = rhythmTimes(round);
+  const beatOf = (ms: number) => (ms - t.musicAt - score.offsetMs) / t.beatMs;
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
+  const short = new Set(score.short ?? []);
+  const forgiven = score.result.forgivenMs / t.beatMs;
+  return presses
+    .map((p) => ({ beat: beatOf(p.t), up: p.up === null ? null : beatOf(p.up) }))
+    .filter((p) => p.beat > -0.75)
+    .map((p): TapMark => {
+      const note = score.result.notes.find((n) => !n.missed && n.onsetBeats !== null && near(n.startUnits / beatUnits + n.onsetBeats, p.beat));
+      if (note) return { ...p, kind: short.has(note.cursor) ? "short" : note.rhythm >= 90 ? "right" : "close" };
+      if (score.result.strays.some((s) => near(s.units / beatUnits - forgiven, p.beat))) return { ...p, kind: "extra" };
+      return { ...p, kind: "other" };
+    });
 }
 
 export type TuneScore = { points: number; right: number; total: number; marks: boolean[] };
