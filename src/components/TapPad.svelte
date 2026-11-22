@@ -118,6 +118,8 @@
   .tap-pad.low.small { width: min(14rem, calc(100vw - 2rem)); }
   .tap-pad.low.small .pad { height: clamp(2.5rem, 6svh, 3rem); border-radius: 16px; }
   @media (max-height: 560px) { .tap-pad.low .keys { display: none; } }
+  /* A big screen not scaled up (a 4K smart board): half again as big, for a child's hand (Tap the rhythm's dock too). */
+  @media (min-width: 2400px) and (min-height: 1300px) { .tap-pad.low { zoom: 1.5; } }
   /* Pushed down into the key, edge closed, a touch darker and smaller. */
   .pad.pressed {
     transform: translateY(5px) scale(0.985);

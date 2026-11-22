@@ -292,6 +292,7 @@
     exercise = await write();
     await draw();
     mark(null);
+    void showStage();
   }
 
   async function soloPlay() {
@@ -436,16 +437,39 @@
       scrollPage(scrollFor(i + 1, lineBox(i)?.core.top ?? null));
     }
   }
-  /** After a round: the marked music and the score both on screen, as far as they fit. */
+  /** The screen between the top and the dock (or the foot), for the music and the result. */
+  function screenRoom() {
+    const dock = document.querySelector("[data-game-dock]");
+    return { top: 8, bottom: (dock ? dock.getBoundingClientRect().top : window.innerHeight) - 12 };
+  }
+  /**
+   * The music on screen above the dock, top first when it is too tall: a new
+   * rhythm, or full screen on or off (on a smart board the setup above it
+   * would otherwise leave it below the screen).
+   */
+  async function showStage() {
+    await tick();
+    const stage = document.querySelector(".rhythm .stage");
+    if (!stage) return;
+    const s = stage.getBoundingClientRect();
+    const r = screenRoom();
+    scrollPage(s.bottom - s.top > r.bottom - r.top || s.top < r.top ? s.top - r.top : s.bottom > r.bottom ? s.bottom - r.bottom : 0);
+  }
+  /**
+   * After a round: the marked music and the result both above the dock when
+   * they fit; else the music whole (the score is on the dock), the result
+   * below it to scroll to.
+   */
   async function showResult() {
     await tick();
     const stage = document.querySelector(".rhythm .stage");
     const result = document.querySelector(".rhythm .result");
     if (!stage || !result) return;
     const s = stage.getBoundingClientRect();
-    const r = result.getBoundingClientRect();
-    const by = r.bottom - s.top > window.innerHeight - 16 ? r.bottom - window.innerHeight + 8 : r.bottom > window.innerHeight - 8 ? r.bottom - window.innerHeight + 8 : s.top < 8 ? s.top - 8 : 0;
-    scrollPage(by);
+    const res = result.getBoundingClientRect();
+    const r = screenRoom();
+    if (res.bottom - s.top <= r.bottom - r.top) scrollPage(s.top < r.top ? s.top - r.top : res.bottom > r.bottom ? res.bottom - r.bottom : 0);
+    else void showStage();
   }
 
   // ── Full screen ────────────────────────────────────────────────────────
@@ -462,6 +486,8 @@
     const off = fs.active.subscribe((v) => {
       full = v;
       if (v && !exercise) fs?.exit();
+      // The music laid out again at its new size, then on screen above the dock.
+      else if (exercise && !running) setTimeout(() => void (solo ? showResult() : showStage()), 350);
     });
     return () => {
       off();
@@ -651,7 +677,7 @@
 
 <svelte:window on:keydown={onKey} on:keyup={onKeyUp} on:resize={onResize} />
 
-<div class="rhythm" class:playing={running} class:full>
+<div class="rhythm" class:playing={running} class:full class:docked={!!exercise && !room && mode === "solo"}>
   <div class="tabs focus-hide" role="tablist" aria-label="How to play">
     <button role="tab" class="sr-tok" class:sr-on={mode === "solo"} aria-selected={mode === "solo"} on:click={() => (room ? null : (mode = "solo"))} disabled={!!room}>On this device</button>
     <button role="tab" class="sr-tok" class:sr-on={mode === "class"} aria-selected={mode === "class"} on:click={() => (mode = "class")}>With your class</button>
@@ -743,15 +769,19 @@
         {#if game?.phase === "results"}<p class="text-center text-sm text-sr-muted">On the music: green, most of the class had it; yellow, about half; red, most missed it.</p>{/if}
       </GameHost>
     {:else}
-      <div class="flex flex-wrap items-center justify-center gap-3">
-        {#if !exercise}
+      {#if !exercise}
+        <div class="flex flex-wrap items-center justify-center gap-3">
           <button class="sr-btn px-8 py-3 text-lg" on:click={soloNew} disabled={loading}>{loading ? "Writing…" : "New rhythm"}</button>
-        {:else if !running}
-          <button class="sr-btn px-8 py-3 text-lg" on:click={soloPlay} data-game-play>{solo ? "Try again" : "Play"}</button>
+        </div>
+      {:else if !running}
+        <!-- The round's buttons at the foot of the screen, where the Tap pad comes up: in reach of a short student at a smart board. -->
+        <div class="dock" data-game-dock>
+          {#if solo}<span class="dock-score {solo.points >= 90 ? 'good' : solo.points >= 70 ? 'ok' : 'low'}" aria-label="Score {solo.points}%"><b>{solo.result.letter}</b>{solo.points}%</span>{/if}
+          <button class="sr-btn dock-play" on:click={soloPlay} data-game-play>{solo ? "Try again" : "Play"}</button>
           <button class="sr-btn-quiet" on:click={soloNew} disabled={loading}>New rhythm</button>
-        {/if}
-        {#if rounds}<span class="score-pill" aria-label="Average">{Math.round(soloTotal / rounds)}% over {rounds}</span>{/if}
-      </div>
+          {#if rounds > 1}<span class="score-pill dock-avg" aria-label="Average">{Math.round(soloTotal / rounds)}% over {rounds}</span>{/if}
+        </div>
+      {/if}
     {/if}
 
     {#if problem}<p class="text-center text-sm text-sr-danger" role="alert">{problem}</p>{/if}
@@ -863,6 +893,21 @@
   .rhythm.full .stage { padding: 3rem 2rem 1.5rem; }
   .rhythm.full { padding-bottom: 1.5rem; }
   .rhythm.full.playing { padding-bottom: 70vh; }
+  /* The round's buttons, fixed at the foot of the screen where the Tap pad comes up (a short student at a smart board reaches the bottom of it). */
+  .dock { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: max(0.75rem, env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; gap: 0.6rem; max-width: calc(100vw - 1.5rem); padding: 0.5rem 0.6rem; border-radius: 999px; background: var(--sr-panel); box-shadow: 0 10px 30px -12px rgba(21, 33, 58, 0.45), 0 0 0 1px var(--sr-hairline); white-space: nowrap; }
+  .dock-play { padding: 0.75rem 2rem; font-size: 1.125rem; }
+  .dock-score { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.85rem 0.35rem 0.4rem; border-radius: 999px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .dock-score b { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 999px; background: var(--sr-panel); font-family: var(--sr-font-display); }
+  .dock-score.good { background: var(--sr-mint); color: var(--sr-mint-ink); }
+  .dock-score.ok { background: var(--sr-butter); color: var(--sr-butter-ink); }
+  .dock-score.low { background: var(--sr-peach); color: var(--sr-peach-ink); }
+  @media (max-width: 34rem) { .dock-avg { display: none; } .dock-play { padding: 0.7rem 1.25rem; } .dock { gap: 0.4rem; } }
+  /* A big screen not scaled up (a 4K smart board): the dock half again as big, as the Tap pad is, for a child's hand. */
+  @media (min-width: 2400px) and (min-height: 1300px) { .dock { zoom: 1.5; } }
+  /* A phone on its side: a slimmer dock, more of the music above it. */
+  @media (max-height: 500px) { .dock { padding: 0.3rem 0.4rem; } .dock-play { padding: 0.5rem 1.4rem; font-size: 1rem; } }
+  /* Room under the page for the dock, so it never covers the result. */
+  .rhythm.docked:not(.playing) { padding-bottom: 6rem; }
   .short-note { max-width: 28rem; text-align: center; font-weight: 700; color: var(--sr-butter-ink); background: var(--sr-butter); border-radius: 14px; padding: 0.4rem 0.8rem; }
   .how { text-align: center; font-weight: 700; color: var(--sr-ink-2); }
   .bar { height: 6px; border-radius: 999px; background: var(--sr-track); overflow: hidden; margin-top: 0.5rem; }

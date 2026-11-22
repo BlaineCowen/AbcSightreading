@@ -438,6 +438,25 @@ up with the note it was matched to (`start + onsetBeats`) or its stray.
 A tap early for the next line's first note shows on the line it fell in.
 The scrolling lane does not show them yet.
 
+**22 November 2026, later (Blaine: "make sure the whole game can work with
+a short student on a big smart board"):** a child reaches only the bottom of
+a wall board. Measured before: on a 1920x1080 board Try again sat 20% down
+the screen after a round, and in full screen Play was at the very top and
+Try again scrolled off it; the music was below the screen before Play. Now
+Play / Try again and New rhythm are a dock fixed at the foot of the screen
+(`[data-game-dock]`, where the Tap pad comes up), with the round's letter and
+score on it after a round (the average from the second round). A new rhythm
+or full screen brings the music on screen above the dock (`showStage`);
+after a round the music and result both show when they fit, else the music
+whole and the result below it (`showResult`, measured to the dock's top).
+On a screen 2400 px wide and 1300 tall or more (a 4K board not scaled up)
+the dock and the Tap pad are zoomed 1.5. `scripts/check-rhythm-reach.ts`
+plays a round by touch at seven layouts (boards, full screen, a 4K board,
+Chromebook, iPad, phone both ways) and fails if anything a round needs is
+above the lowest fifth of the screen; it fails on the old code. Not
+changed: the level and options (a teacher's choice, at the top of the
+page), and class mode's host buttons (not checked: no rooms on localhost).
+
 ## Catch the tune (`CatchTheTune.svelte`, `TuneGrid.svelte`)
 
 **4 November 2026 (Blaine's notes on the dev site):**
