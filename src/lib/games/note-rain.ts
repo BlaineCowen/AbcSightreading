@@ -142,6 +142,13 @@ export const DOUBLE_SECONDS = 40;
  */
 export const SPRINT_DOUBLE_SECONDS = 20;
 export const doubleSecondsOf = (r: RainRound) => (r === "sprint" ? SPRINT_DOUBLE_SECONDS : DOUBLE_SECONDS);
+/**
+ * The 30-second storm's last RUSH_MS rush in (Blaine, 22 November 2026: "more
+ * curve last 10 seconds"): there it doubles every RUSH_DOUBLE_SECONDS, so at
+ * Medium a note falls in 3 s at 20 s and in under 1 s at the end.
+ */
+export const RUSH_MS = 10_000;
+export const RUSH_DOUBLE_SECONDS = 6;
 export const BASE_FALL_MS = 6000;
 export const BASE_SPAWN_MS = 2400;
 /** Below this a note can't be read at all; the rain still thickens (more at once, closer together). */
@@ -158,6 +165,13 @@ export const WRONG_LOCK_MS = 450;
 
 /** The speed `ms` into a round: doubling every DOUBLE_SECONDS, without end. */
 export const speedAt = (ms: number, start: number, doubleSeconds = DOUBLE_SECONDS) => start * 2 ** (Math.max(0, ms) / 1000 / doubleSeconds);
+/** The speed `ms` into a round of this kind: speedAt, with the 30-second storm's rush at the end. */
+export const roundSpeedAt = (ms: number, start: number, r: RainRound) => {
+  if (r !== "sprint") return speedAt(ms, start, doubleSecondsOf(r));
+  const rushFrom = SPRINT_MS - RUSH_MS;
+  const base = speedAt(Math.min(ms, rushFrom), start, SPRINT_DOUBLE_SECONDS);
+  return ms <= rushFrom ? base : speedAt(ms - rushFrom, base, RUSH_DOUBLE_SECONDS);
+};
 /** How long a note takes from the top to the ground at a speed. */
 export const fallMs = (speed: number) => Math.max(MIN_FALL_MS, BASE_FALL_MS / speed);
 /** Time between notes appearing. */

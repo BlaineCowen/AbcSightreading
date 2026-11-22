@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 import {
-  BOTTOM_LINE, MIN_FALL_MS, doubleSecondsOf, RAIN_KEYS, SPRINT_MS, accOf, letterName, midiOf, nameOf, roundMs, solfegeOf, RAIN_LEVELS, START_SPEED, STORM_MS, abcOf, checkRainSetup, clefRange, fallMs, lettersOf, maxDrops, noteLabel, pickStep, poolOf, spawnMs, speedAt,
+  BOTTOM_LINE, DOUBLE_SECONDS, MIN_FALL_MS, RUSH_DOUBLE_SECONDS, RUSH_MS, SPRINT_DOUBLE_SECONDS, roundSpeedAt, doubleSecondsOf, RAIN_KEYS, SPRINT_MS, accOf, letterName, midiOf, nameOf, roundMs, solfegeOf, RAIN_LEVELS, START_SPEED, STORM_MS, abcOf, checkRainSetup, clefRange, fallMs, lettersOf, maxDrops, noteLabel, pickStep, poolOf, spawnMs, speedAt,
 } from "../../src/lib/games/note-rain";
 
 describe("levels", () => {
@@ -117,5 +117,16 @@ describe("rounds", () => {
       expect(sprintEnd).toBeGreaterThan(speedAt(SPRINT_MS, start, doubleSecondsOf("storm")));
     }
     expect(fallMs(speedAt(SPRINT_MS, START_SPEED.medium, doubleSecondsOf("sprint")))).toBeLessThan(2200);
+  });
+  test("the 30-second storm rushes in its last 10 seconds, rising smoothly, and other rounds keep speedAt", () => {
+    const rushFrom = SPRINT_MS - RUSH_MS;
+    for (const start of Object.values(START_SPEED)) {
+      expect(roundSpeedAt(rushFrom, start, "sprint")).toBeCloseTo(speedAt(rushFrom, start, SPRINT_DOUBLE_SECONDS), 9);
+      expect(roundSpeedAt(rushFrom + 1, start, "sprint")).toBeCloseTo(roundSpeedAt(rushFrom, start, "sprint"), 2);
+      expect(roundSpeedAt(SPRINT_MS, start, "sprint")).toBeGreaterThan(speedAt(SPRINT_MS, start, SPRINT_DOUBLE_SECONDS) * 2);
+      for (let t = 0; t < SPRINT_MS; t += 500) expect(roundSpeedAt(t + 500, start, "sprint")).toBeGreaterThan(roundSpeedAt(t, start, "sprint"));
+      expect(roundSpeedAt(45_000, start, "storm")).toBe(speedAt(45_000, start, DOUBLE_SECONDS));
+    }
+    expect(fallMs(roundSpeedAt(SPRINT_MS, START_SPEED.medium, "sprint"))).toBeLessThan(1000);
   });
 });

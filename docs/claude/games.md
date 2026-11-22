@@ -317,8 +317,10 @@ its ideas, not ported (its question makers use Math.random; these are seeded).
   (`hintOf`). The drawings get a viewBox and fill the card (E♭'s three flats
   ran off a phone's card). **30-second storm** is round `sprint`
   (`roundMs`); it doubles every 20 s, not 40 (`doubleSecondsOf`; Blaine: "scale
-  faster in the 30 s version"), so it ends as fast as the 60-second storm
-  (Medium: 6 s a note at the start, 2.1 s at the end). **Sound**: a card named right plays its pitch on the games'
+  faster in the 30 s version"), and its last 10 s rush, doubling every 6 s
+  (`RUSH_MS`, `RUSH_DOUBLE_SECONDS`, `roundSpeedAt`; 22 November, Blaine:
+  "more curve last 10 seconds"). Medium: 6 s a note at the start, 3 s at
+  20 s, 1.7 s at 25 s, 0.94 s at the end (the 60-second storm ends at 2.1 s). **Sound**: a card named right plays its pitch on the games'
   piano (`playNote`, `midiOf`; the pool's samples load at Start); On or Off
   is this device's choice (`sr-note-rain-sound`), not the setup's. An
   assignment's title adds the key and "30 seconds".
