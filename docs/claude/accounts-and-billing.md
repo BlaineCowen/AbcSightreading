@@ -455,10 +455,10 @@ presets once; the server dedupes by name + creation time.
   `prisma generate`).
 - Billing: Better Auth's Stripe plugin (auth.ts, only when `STRIPE_SECRET_KEY`
   and `STRIPE_WEBHOOK_SECRET` are set; webhook `/api/auth/stripe/webhook`).
-  Pro $19.99/yr and Educator $99/yr, found by price lookup key
+  Pro $20/yr (was $19.99 until 1 Dec 2026) and Educator $99/yr, found by price lookup key
   (`pro_yearly`, `educator_yearly`, `seat_pack_25` - `src/lib/server/stripe.ts`),
   so the sandbox and live accounts need the same keys and no price ids live in
-  code. Prices are tax-inclusive: everyone pays $19.99, $99 or $25 flat, and
+  code. Prices are tax-inclusive: everyone pays $20, $99 or $25 flat, and
   any tax owed comes out of it. Checkout asks Stripe Tax only once it is
   active (`taxReady`); a school is billed tax-exempt through a quote. Pro -> Educator is `subscription/upgrade` with
   the existing `subscriptionId`. Seat packs are a one-time checkout
