@@ -42,6 +42,9 @@ import { checkSolfegeSetup } from "../src/lib/games/ear-quiz";
 
 const mode = process.argv[2] ?? "plan";
 const email = (process.env.EMAIL ?? "blaine.cowen@gmail.com").toLowerCase();
+// Points are on only for an owner's classes, and .env.local has no ADMIN_EMAILS:
+// without this, award() gives nothing (1 Dec 2026: a run made 1 point, not 575).
+process.env.ADMIN_EMAILS ||= email;
 const MARK = "Simulated by scripts/demo-activity.ts";
 const SNAPSHOT = `${homedir()}/.abc-demo-activity.json`;
 
