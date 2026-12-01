@@ -125,7 +125,12 @@ export async function finishAttempt(assignmentId: string, attemptId: string, res
     body: JSON.stringify({ ...result, day: new Date().toLocaleDateString("sv") }),
   });
   if (!res.ok) throw new Error(await errorOf(res, "The score could not be sent."));
-  return res.json();
+  const body = await res.json();
+  if (body?.points && (body.points.earned?.length || body.points.badges?.length)) {
+    const { pointsNews } = await import("../practice-tracker");
+    pointsNews.set(body.points);
+  }
+  return body;
 }
 
 /** The take, straight to the private Blob store (signed by /api/attempt-takes), then attached to the attempt. */

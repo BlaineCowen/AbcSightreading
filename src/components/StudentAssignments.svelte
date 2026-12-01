@@ -17,6 +17,8 @@
   };
   /** Given by the server (the home page), so it arrives with the page; otherwise fetched. */
   export let initial: { enrolled: boolean; assignments: Item[] } | null = null;
+  /** Stretch to fill a grid column (home dashboard) instead of capping at max-w-md. */
+  export let fullWidth = false;
   let items: Item[] = initial?.assignments ?? [];
   let enrolled = initial?.enrolled ?? false;
   let showDone = false;
@@ -40,7 +42,7 @@
 </script>
 
 {#if enrolled}
-  <section class="w-full max-w-md bg-sr-panel border border-sr-hairline rounded-lg p-6 flex flex-col gap-3">
+  <section class="w-full {fullWidth ? 'rounded-[28px] p-5' : 'max-w-md rounded-lg p-6'} bg-sr-panel border border-sr-hairline flex flex-col gap-3">
     <h2 class="text-lg font-semibold text-sr-ink">Assignments</h2>
     {#if !items.length && !games.length}
       <p class="text-sm text-sr-muted">Nothing assigned yet. Your practice time still counts, and your teacher can see it.</p>

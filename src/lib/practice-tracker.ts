@@ -32,6 +32,8 @@ export type PointsNews = {
   badges: { badgeId: string; level: number; name: string; says: string; icon: string; colour: string }[];
 };
 export const pointsNews = writable<PointsNews | null>(null);
+/** Latest week points & streak for live navbar pill updates. */
+export const livePoints = writable<{ week: number; streak: number } | null>(null);
 let current: { id: string; meta: ExerciseMeta; active: number; sent: boolean } | null = null;
 let pendingPts: { exercises: (ExerciseMeta & { id: string })[]; grades: Record<string, unknown>[] } = { exercises: [], grades: [] };
 const newId = () => Math.random().toString(36).slice(2, 12);
@@ -40,7 +42,7 @@ const ownMeta = (): ExerciseMeta => ({ kind: "own", key: `own:${options?.page ??
 /** Seconds counted on this page so far, for the assignment banner. */
 export const sessionSeconds = writable(0);
 
-type Options = { page: "unison" | "choral" | "piece"; assignmentId: string | null; isBusy: () => boolean };
+type Options = { page: "unison" | "choral" | "piece" | "piano" | "ensemble"; assignmentId: string | null; isBusy: () => boolean };
 
 let options: Options | null = null;
 let lastActivity = new Date();

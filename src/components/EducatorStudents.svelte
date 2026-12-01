@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { modal } from "../lib/modal";
-  import { Copy, KeyRound, UserMinus, Printer, Upload, Monitor, X, ArrowUp, ArrowDown, Pencil } from "lucide-svelte";
+  import { Copy, KeyRound, UserMinus, Printer, Upload, Monitor, X, ArrowUp, ArrowDown, Pencil, Eye } from "lucide-svelte";
   import { parseRoster, type RosterStudent } from "../lib/roster";
   import { classes as classList, loadClasses, renameClass, moveClass, deleteClass } from "../lib/classes";
   import ClassCourse from "./ClassCourse.svelte";
@@ -416,6 +416,20 @@
     await load();
   }
 
+  async function viewAsStudent(s: Student) {
+    problem = notice = "";
+    const res = await fetch("/api/admin/view-as", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ studentId: s.id }),
+    });
+    if (!res.ok) {
+      problem = (await res.json().catch(() => ({}))).error ?? "Could not switch to student view.";
+      return;
+    }
+    location.href = "/";
+  }
+
   async function resetPassword(cls: Cls, s: Student) {
     if (!confirm(`Give ${s.name} a new password? They will be signed out.`)) return;
     const res = await fetch(`/api/classes/${cls.id}/students/${s.id}`, {
@@ -650,6 +664,9 @@
                       <td class="py-1.5 text-sr-ink">{s.name}</td>
                       <td class="text-sr-ink-2 font-mono">{s.username ?? "own account"}{#if s.google}<span class="g-badge" title="Signs in with Google">Google</span>{/if}</td>
                       <td class="text-right whitespace-nowrap">
+                        {#if canPoints}
+                          <button class="p-1 text-sr-action-fg hover:text-sr-ink" title="View as {s.name}" aria-label="View as {s.name}" on:click={() => viewAsStudent(s)}><Eye size={14} /></button>
+                        {/if}
                         {#if s.managed}
                           <button class="p-1 text-sr-faint hover:text-sr-ink" title="New password" aria-label="New password for {s.name}" on:click={() => resetPassword(cls, s)}><KeyRound size={14} /></button>
                         {/if}

@@ -146,10 +146,22 @@ export async function finishAttempt(
     select: SUMMARY,
   });
   // Points for the student whose try it is (the board's included): never in the way of the grade.
-  await import("./points")
-    .then((p) => p.awardAttempt({ id: at.id, studentId: at.studentId, assignmentId, overall: result.overall, pitch: result.pitch, rhythm: result.rhythm, board: isBoardTest(at.assignment.params), day: practiceDay(localDay) }))
-    .catch((e) => console.error("points", e));
-  return summaryOf(row);
+  // When the student submitted their own non-board try, return the award so the page can celebrate right away.
+  const board = isBoardTest(at.assignment.params);
+  const selfSubmit = !board && userId === at.studentId;
+  const points = await import("./points")
+    .then((p) =>
+      p.awardAttempt({
+        id: at.id, studentId: at.studentId, assignmentId,
+        overall: result.overall, pitch: result.pitch, rhythm: result.rhythm,
+        board, day: practiceDay(localDay), showBadges: selfSubmit,
+      }),
+    )
+    .catch((e) => {
+      console.error("points", e);
+      return null;
+    });
+  return selfSubmit && points ? { ...summaryOf(row), points } : summaryOf(row);
 }
 
 /** May this student upload a take to `pathname`? Their own attempt, recently started, with no take yet. */

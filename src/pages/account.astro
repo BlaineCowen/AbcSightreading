@@ -70,6 +70,7 @@ const tabs = [
         </a>
         <div id="panel-account" role="tabpanel" aria-labelledby="tab-account" class="tab-panel">
           {accountType !== "educator" && <StudentAssignments client:only="svelte" />}
+          {accountType !== "educator" && <PointsWeek client:only="svelte" />}
           <AccountPanel client:only="svelte" />
           <SchoolQuote client:only="svelte" educatorOnSale={EDUCATOR_ON_SALE} />
         </div>

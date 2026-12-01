@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
-  DAILY_SLOWDOWN, currentStreak, exerciseTraits, gradePoints, levelFrom, nextStreak, recommendedGoal, repeatFactor, scaled, tierOf, timePoints, weekOf,
+  DAILY_SLOWDOWN, GRACE_MIN_STREAK, currentStreak, exerciseTraits, graceFlagFor, gradePoints, levelFrom, nextStreak, recommendedGoal, repeatFactor, scaled, streakGraceState, tierOf, timePoints, weekOf,
 } from "../../src/lib/points";
-import { BADGE_TOTAL, earnedLevels, type BadgeStats } from "../../src/lib/badges";
+import { BADGE_TOTAL, LEVELLED, badgeMeta, badgeProgress, earnedLevels, type BadgeStats } from "../../src/lib/badges";
+import { readCookie, signViewAs, verifyViewAs } from "../../src/lib/server/impersonate";
 
 describe("diminishing returns", () => {
   test("an exercise's points follow how hard it is for the student", () => {
@@ -70,6 +71,34 @@ describe("school-day streaks", () => {
   test("the same day twice counts once", () => {
     expect(nextStreak(s(3, "2026-11-16"), "2026-11-16")).toEqual(s(3, "2026-11-16"));
   });
+  test("monthly grace day rescues a 5+ streak after 1 missed school day, once per month", () => {
+    // Missed Friday Nov 13, returned Monday Nov 16 with a 5-day streak: rescued!
+    const flags: string[] = [];
+    expect(currentStreak(s(GRACE_MIN_STREAK, "2026-11-12"), "2026-11-16", null, flags)).toBe(GRACE_MIN_STREAK);
+    expect(streakGraceState(s(GRACE_MIN_STREAK, "2026-11-12"), "2026-11-16", null, flags)).toEqual({ graceProtected: true, graceAvailable: true });
+    expect(nextStreak(s(GRACE_MIN_STREAK, "2026-11-12"), "2026-11-16", null, flags)).toEqual({
+      streak: 6,
+      streakDay: "2026-11-16",
+      graceUsed: graceFlagFor("2026-11-13"),
+    });
+    // Second missed day in the same month resets.
+    expect(nextStreak(s(6, "2026-11-16"), "2026-11-18", null, ["grace:2026-11"])).toEqual(s(1, "2026-11-18"));
+    // Two missed school days in a row still resets even with grace unused.
+    expect(nextStreak(s(8, "2026-11-16"), "2026-11-19", null, [])).toEqual(s(1, "2026-11-19"));
+    // Streaks below 5 do not get a grace day.
+    expect(nextStreak(s(4, "2026-11-12"), "2026-11-16", null, [])).toEqual(s(1, "2026-11-16"));
+  });
+});
+
+describe("admin view-as cookie signing", () => {
+  test("signs, verifies, and rejects tampered tokens", () => {
+    process.env.BETTER_AUTH_SECRET ??= "test-secret-for-unit-tests";
+    const tok = signViewAs("stu_abc123");
+    expect(verifyViewAs(tok)).toBe("stu_abc123");
+    expect(verifyViewAs(`${tok}x`)).toBeNull();
+    expect(verifyViewAs("stu_abc123.badmac")).toBeNull();
+    expect(readCookie(`foo=1; sr_view_as=${encodeURIComponent(tok)}; bar=2`, "sr_view_as")).toBe(tok);
+  });
 });
 
 describe("exercise traits and badges", () => {
@@ -93,5 +122,30 @@ describe("exercise traits and badges", () => {
   test("there are around 55 to collect", () => {
     expect(BADGE_TOTAL).toBeGreaterThan(50);
     expect(BADGE_TOTAL).toBeLessThan(65);
+  });
+  test("badgeMeta distinguishes levelled, one-time, and teacher badges", () => {
+    expect(badgeMeta("streak")).toEqual({ kind: "levelled", maxLevel: 6 });
+    expect(badgeMeta("weekly-winner")).toEqual({ kind: "levelled", maxLevel: 3 });
+    expect(badgeMeta("in-the-pocket")).toEqual({ kind: "once", maxLevel: null });
+    expect(badgeMeta("t-section-leader")).toEqual({ kind: "teacher", maxLevel: null });
+  });
+  test("badgeProgress shows smooth minutes for Practice Time and clear units for levelled badges", () => {
+    const timeBadge = LEVELLED.find((b) => b.id === "time")!;
+    const earsBadge = LEVELLED.find((b) => b.id === "good-ears")!;
+    expect(badgeProgress(timeBadge, { ...zero, seconds: 45 * 60 }, 0)).toEqual({
+      percent: 75,
+      label: "45 min of 1 hour",
+      nextLevelNum: 1,
+    });
+    expect(badgeProgress(timeBadge, { ...zero, seconds: 150 * 60 }, 1)).toEqual({
+      percent: 50,
+      label: "2h 30m of 5 hours for level 2",
+      nextLevelNum: 2,
+    });
+    expect(badgeProgress(earsBadge, { ...zero, gameCorrect: 18 }, 0)).toEqual({
+      percent: 72,
+      label: "18 of 25 answers",
+      nextLevelNum: 1,
+    });
   });
 });

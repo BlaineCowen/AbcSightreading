@@ -1,12 +1,12 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import AdminPanel from "../components/AdminPanel.svelte";
-import { currentUser } from "../lib/server/api";
+import { realUser } from "../lib/server/api";
 import { isAdmin } from "../lib/server/admin";
 
 // The owner's page: founding-teacher applications, access codes and affiliate codes. Anyone else gets a 404,
 // so it does not advertise that it exists.
-const user = await currentUser(Astro.request).catch(() => null);
+const user = await realUser(Astro.request).catch(() => null);
 if (!isAdmin(user)) return new Response("Not found", { status: 404 });
 const origin = new URL(Astro.request.url).origin;
 ---

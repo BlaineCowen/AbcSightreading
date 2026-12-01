@@ -12,6 +12,7 @@ import { STEP_COUNT } from "./ladder";
  */
 
 export type Colour = "mint" | "peach" | "butter" | "sky" | "tint";
+export type BadgeKind = "levelled" | "once" | "teacher";
 export type BadgeStats = {
   seconds: number; exercises: number; graded: number; tries90: number; tries100: number; onTime: number;
   weeklyTop3: number; ensembles: number; bestStreak: number; level: number; keys: string[]; flags: string[];
@@ -32,16 +33,16 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 const has = (f: string) => (s: BadgeStats) => s.flags.includes(f);
 
 export const LEVELLED: Levelled[] = [
-  { id: "streak", name: "On a Roll", icon: "flame", colour: "peach", group: "keep-going", count: (s) => s.bestStreak, levels: [3, 7, 14, 30, 60, 100], says: (n) => `${n} school days in a row` },
+  { id: "streak", name: "On a Roll", icon: "flame", colour: "peach", group: "keep-going", count: (s) => s.bestStreak, levels: [3, 7, 14, 30, 60, 100], says: (n) => `${n} school days in a row`, unit: (n) => plural(n, "day") },
   { id: "time", name: "Practice Time", icon: "clock", colour: "sky", group: "keep-going", count: (s) => Math.floor(s.seconds / 3600), levels: [1, 5, 10, 25, 50, 100], says: (n) => plural(n, "hour"), unit: (n) => plural(n, "hour") },
-  { id: "exercises", name: "Sight Reader", icon: "music", colour: "mint", group: "keep-going", count: (s) => s.exercises, levels: [10, 50, 100, 250, 500, 1000], says: (n) => plural(n, "exercise") },
-  { id: "spot-on", name: "Spot On", icon: "target", colour: "butter", group: "keep-going", count: (s) => s.tries90, levels: [1, 5, 25, 100], says: (n) => `${plural(n, "try", "tries")} at 90% or more` },
-  { id: "perfect", name: "Perfect", icon: "sparkles", colour: "tint", group: "keep-going", count: (s) => s.tries100, levels: [1, 5, 25], says: (n) => `${plural(n, "try", "tries")} at 100%` },
+  { id: "exercises", name: "Sight Reader", icon: "music", colour: "mint", group: "keep-going", count: (s) => s.exercises, levels: [10, 50, 100, 250, 500, 1000], says: (n) => plural(n, "exercise"), unit: (n) => plural(n, "exercise") },
+  { id: "spot-on", name: "Spot On", icon: "target", colour: "butter", group: "keep-going", count: (s) => s.tries90, levels: [1, 5, 25, 100], says: (n) => `${plural(n, "try", "tries")} at 90% or more`, unit: (n) => plural(n, "try", "tries") },
+  { id: "perfect", name: "Perfect", icon: "sparkles", colour: "tint", group: "keep-going", count: (s) => s.tries100, levels: [1, 5, 25], says: (n) => `${plural(n, "try", "tries")} at 100%`, unit: (n) => plural(n, "try", "tries") },
   { id: "climber", name: "Climber", icon: "mountain", colour: "tint", group: "keep-going", count: (s) => s.level, levels: [5, 10, 20, 30, STEP_COUNT].filter((n, i, a) => n <= STEP_COUNT && a.indexOf(n) === i), says: (n) => (n === STEP_COUNT ? "The top of the ladder" : `Step ${n} of the ladder`), unit: (n) => plural(n, "step") },
-  { id: "on-time", name: "On Time", icon: "calendar-check", colour: "mint", group: "keep-going", count: (s) => s.onTime, levels: [1, 5, 15, 30], says: (n) => `${plural(n, "assignment")} by the due date` },
-  { id: "weekly-winner", name: "Weekly Winner", icon: "crown", colour: "butter", group: "keep-going", count: (s) => s.weeklyTop3, levels: [1, 3, 10], says: (n) => `Top 3 of the week ${plural(n, "time")}` },
-  { id: "ensemble", name: "Ensemble", icon: "users", colour: "sky", group: "keep-going", count: (s) => s.ensembles, levels: [1, 5, 10], says: (n) => `Your class reached its goal ${plural(n, "time")}` },
-  { id: "good-ears", name: "Good Ears", icon: "ear", colour: "sky", group: "skills", count: (s) => s.gameCorrect ?? 0, levels: [25, 100, 250, 500, 1000], says: (n) => `${n} right answers in ear-training games` },
+  { id: "on-time", name: "On Time", icon: "calendar-check", colour: "mint", group: "keep-going", count: (s) => s.onTime, levels: [1, 5, 15, 30], says: (n) => `${plural(n, "assignment")} by the due date`, unit: (n) => plural(n, "assignment") },
+  { id: "weekly-winner", name: "Weekly Winner", icon: "crown", colour: "butter", group: "keep-going", count: (s) => s.weeklyTop3, levels: [1, 3, 10], says: (n) => `Top 3 of the week ${plural(n, "time")}`, unit: (n) => plural(n, "time") },
+  { id: "ensemble", name: "Ensemble", icon: "users", colour: "sky", group: "keep-going", count: (s) => s.ensembles, levels: [1, 5, 10], says: (n) => `Your class reached its goal ${plural(n, "time")}`, unit: (n) => plural(n, "time") },
+  { id: "good-ears", name: "Good Ears", icon: "ear", colour: "sky", group: "skills", count: (s) => s.gameCorrect ?? 0, levels: [25, 100, 250, 500, 1000], says: (n) => `${n} right answers in ear-training games`, unit: (n) => plural(n, "answer") },
   { id: "keys", name: "Key Collector", icon: "key-round", colour: "peach", group: "skills", count: (s) => s.keys.length, levels: [5, 8, 12], says: (n) => `Read in ${n} keys`, unit: (n) => plural(n, "key") },
 ];
 
@@ -94,7 +95,34 @@ export function nextLevel(b: Levelled, s: BadgeStats): { level: number; need: nu
   return i < 0 ? null : { level: i + 1, need: b.levels[i], have };
 }
 
+/** Human-readable progress bar percentage and label toward the next level (smooth minutes for Practice Time). */
+export function badgeProgress(b: Levelled, s: BadgeStats, earnedLevel: number): { percent: number; label: string; nextLevelNum: number | null } {
+  const next = nextLevel(b, s);
+  if (!next) return { percent: 100, label: "Every level earned", nextLevelNum: null };
+  const suffix = earnedLevel > 0 ? ` for level ${next.level}` : "";
+  if (b.id === "time") {
+    const mins = Math.floor(Math.max(0, s.seconds) / 60);
+    const needMins = next.need * 60;
+    const percent = Math.min(99, Math.round((Math.min(mins, needMins) / needMins) * 100));
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    const haveText = h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m} min`;
+    return { percent, label: `${haveText} of ${plural(next.need, "hour")}${suffix}`, nextLevelNum: next.level };
+  }
+  const unit = b.unit ?? ((n: number) => String(n));
+  const percent = Math.min(99, Math.round((Math.min(next.have, next.need) / next.need) * 100));
+  return { percent, label: `${next.have} of ${unit(next.need)}${suffix}`, nextLevelNum: next.level };
+}
+
 export const badgeById = (id: string) => LEVELLED.find((b) => b.id === id) ?? ONCE.find((b) => b.id === id) ?? TEACHER_BADGES.find((b) => b.id === id) ?? null;
+
+/** Whether a badge climbs through levels, is earned once, or is given by a teacher, plus its max level if levelled. */
+export function badgeMeta(id: string): { kind: BadgeKind; maxLevel: number | null } {
+  const l = LEVELLED.find((b) => b.id === id);
+  if (l) return { kind: "levelled", maxLevel: l.levels.length };
+  if (TEACHER_BADGES.some((b) => b.id === id)) return { kind: "teacher", maxLevel: null };
+  return { kind: "once", maxLevel: null };
+}
 
 /** What a badge level is called: "On a Roll, level 2" and "7 school days in a row". */
 export function badgeText(id: string, level: number, title?: string | null): { name: string; says: string; icon: string; colour: Colour } | null {

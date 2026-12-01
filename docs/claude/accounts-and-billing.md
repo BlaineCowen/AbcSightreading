@@ -598,3 +598,24 @@ only: `/api/billing` returns `owner: isAdmin(user)`, read through the cached
 address turns it off, to see the page as everyone does. It only hides UI:
 server work behind such a feature checks `isAdmin(user)` itself. Delete the
 name and its checks when the feature ships.
+
+## Student view: the owner sees the site as a student (29 Nov, 1 Dec 2026)
+
+The owner can see every page as one of the students in their own classes
+(the Demo classes). `src/lib/server/impersonate.ts`: a signed `sr_view_as`
+cookie (HMAC with BETTER_AUTH_SECRET, 12 hours) names the student;
+`currentUser()` in `src/lib/server/api.ts` returns that student only when the
+real session (`realUser()`) is an admin, so every page and API route answers
+as them, and `window.__srViewAs` makes `signedInUser()` agree on the client.
+**Only students enrolled in the owner's own classes** (1 Dec: it first took
+any student account; viewing as one acts as them, writes included, so a real
+student of another teacher must never be reachable). Badge celebrations seen
+while viewing are not marked seen.
+
+Ways in: the navbar's **Student view** link (owner only, `ownerSees`), which
+opens `/student-view` (`src/pages/student-view.ts`: the first student of the
+first class with any, or `?student=<id>`); the eye beside a student on
+/teach. While on, `ViewAsBanner.svelte` under the navbar switches student or
+exits to /teach. `/api/admin/view-as` (GET list, POST set or clear) is 404 for
+anyone else. Check: `scripts/check-student-view.ts` (its header has the dev
+server line; it writes nothing).

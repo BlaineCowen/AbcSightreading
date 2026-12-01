@@ -21,6 +21,10 @@ export const authClient = createAuthClient({
 export type SignedInUser = { id: string; email: string; accountType: "standard" | "educator" | "student" };
 let current: Promise<SignedInUser | null> | null = null;
 export function signedInUser() {
+  if (typeof window !== "undefined") {
+    const va = (window as unknown as { __srViewAs?: SignedInUser }).__srViewAs;
+    if (va?.id) return Promise.resolve(va);
+  }
   current ??= authClient
     .getSession()
     .then(({ data }) =>

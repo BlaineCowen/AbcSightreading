@@ -73,6 +73,7 @@
   import { attemptsLeft, attemptsLine, bestOf, marksOf, type Mark } from "../../lib/pieces/attempts";
   import { addToLibrary, finishAttempt, listAttempts, loadAttempt, myClasses, sendTake, startAttempt, type AttemptRow } from "../../lib/pieces/client";
   import { startPractice } from "../../lib/practice-tracker";
+  import PointsToast from "../PointsToast.svelte";
   import AssignPieceForm from "./AssignPieceForm.svelte";
   import AudioCheck from "./AudioCheck.svelte";
   import Music from "lucide-svelte/icons/music";
@@ -2081,6 +2082,7 @@
       </GradePanel>
     {/if}
   {/if}
+  <PointsToast />
 </div>
 
 <style>

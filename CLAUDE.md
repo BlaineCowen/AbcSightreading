@@ -87,6 +87,9 @@ regression.
   Settings popovers on the practice pages are not modals and stay as they are.
   The project skill `modern-web-guidance` (`.claude/skills/`) has Google's
   current patterns: search it before building UI.
+- **New interactive components follow `docs/claude/components.md`**: the
+  right element or role, the keyboard pattern for that role, a name for
+  every control, and `data-state` for state styling.
 - abcjs is SSR-incompatible (render client-side). The project's ABC uses
   `L:1/32`, so a quarter note is `8`.
 - Validate UI changes in the browser; most pages have an end-to-end
@@ -109,6 +112,7 @@ regression.
 | Live practice rooms and the push worker | `docs/claude/live.md` |
 | Games: the rhythm game and Catch the tune, solo and hosted in a live room | `docs/claude/games.md` |
 | Practice page UI: failure banner, first visit and tour, home page, load times, SEO, full screen, copyright, settings row, playing cursor, start point, score layout | `docs/claude/practice-page-ui.md` |
+| Building components: roles, keyboard, controlled state, `data-state`/`data-slot`, parts (from components.build) | `docs/claude/components.md` |
 
 ## Look: "Recess"
 
@@ -156,3 +160,62 @@ Otherwise preview with `bun run dev`, or `vercel build && vercel deploy
 - **abcjs**: renders ABC notation strings into sheet music in the browser
 - **Tone.js**: audio playback of generated exercises
 - **Prisma 7 + Prisma Postgres, Better Auth, Stripe**: accounts and billing (docs/claude/accounts-and-billing.md)
+
+## Verification
+
+"Done" means the change was run and seen working, not only that it compiled.
+The project skill `verify` (`.claude/skills/verify/SKILL.md`) has the steps;
+use it before every commit. Cheap checks first, in this order (all confirmed
+16 November 2026):
+
+```sh
+bunx astro check      # ~16 s. 0 errors, 0 warnings (95 hints are normal)
+bun run test          # ~45 s. 1915 pass, 5 skip, 0 fail
+bun run build         # production build, when routes, config or adapters change
+```
+
+There is no linter configured (no eslint or prettier script). Then the area's
+own gate (The gates, above): `check:rhythm`, `sweep`, `check:nyssma`,
+`scripts/check-ladder.ts`, and the other `scripts/check-*.ts`.
+
+To see it work: `bun run dev` serves http://localhost:4321 (if that port is
+already taken, often by Blaine's own server, start another with
+`bun run dev --port 4399` and pass `APP=http://localhost:4399` to the
+scripts). The browser checks in `scripts/check-*.ts` drive headless Chrome
+with puppeteer-core from `marketing/ad/node_modules`; for anything else, use
+Claude in Chrome. **The dev server reads `.env.local`, which points at the
+shared Neon database (Production's too)**: do not sign up, join classes or
+make assignments on localhost unless that is the task, and never point
+`check-live.ts`, `check-games.ts` or `check-dead-connections.ts` at it.
+
+## Watch for
+
+- If the diff touches `TeachMenu.svelte`, `LiveTeacher.svelte` or anything
+  that picks a branch by the account's role on a practice page, load the page
+  signed in as a student, not only as a teacher or signed out: that loop froze
+  the page for every student (66a466b, 11 November 2026).
+- If the diff touches `src/lib/api-get.ts` or `src/pages/api/batch.ts`, check
+  the practice page's answers match each route called alone, and that a failed
+  batch still falls back to one fetch each.
+- If the diff touches `src/lib/server/db.ts`, run
+  `scripts/check-dead-connections.ts` on a local Postgres (its header has the
+  docker steps); dead pooled connections took the site down twice (10 to 12
+  November 2026).
+- If the diff touches `src/lib/exercise-link.ts` or anything a share link
+  encodes (ids, presets, settings), old links must still open the same
+  exercise: run `tests/unit/exercise-link.test.ts` and open an old link.
+- If the diff touches `AbcjsSingle.svelte`, `AbcjsChoral.svelte` or playback,
+  run `scripts/check-start-point.ts` (both `PAGE=unison` and `PAGE=choral`)
+  and, for drills, `scripts/check-drill-clicks.ts`.
+- If the diff touches `prisma/schema.prisma`, the change reaches Production's
+  database: write the SQL with `prisma migrate diff`, read it, apply with
+  `bun run db:deploy`, never `db:migrate` (it can reset).
+- If the diff touches points or badges (`src/lib/points.ts`, `src/lib/badges.ts`,
+  `src/lib/server/points.ts`, `src/lib/practice-tracker.ts`, `PointsToast`,
+  `PointsWeek`, `ClassPoints`), run `scripts/check-points.ts`, and for games
+  (`ear-games.ts`, `ear-quiz.ts`, the games section of `points.ts`)
+  `scripts/check-ear-games.ts` too (its header:
+  the dev server needs `ADMIN_EMAILS`, which comes from `DEV_SIGN_IN_EMAIL` in
+  `.env`, not `.env.local`).
+- If the diff adds a pop-up, check Esc closes it and focus returns to the
+  button that opened it (`use:modal`).

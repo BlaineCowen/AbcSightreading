@@ -112,7 +112,7 @@ export async function recordPractice(
   }
 
   const day = practiceDay(r.day, now);
-  const page = r.page === "unison" || r.page === "piece" ? r.page : "choral";
+  const page = ["unison", "piece", "piano", "ensemble"].includes(r.page) ? r.page : "choral";
   const row = await prisma.practiceTime.findFirst({ where: { studentId: userId, day, assignmentId, page }, select: { id: true } });
   if (row) {
     await prisma.practiceTime.update({

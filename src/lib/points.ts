@@ -116,33 +116,76 @@ export const isWeekend = (day: string) => [0, 6].includes(parse(day).getUTCDay()
 export const isSchoolDay = (day: string, breakUntil?: string | null) =>
   !isWeekend(day) && !(breakUntil && day <= breakUntil && day >= addDays(breakUntil, -30));
 
+/** Streak length required before a student gets 1 automatic monthly grace (sick) day. */
+export const GRACE_MIN_STREAK = 5;
+export const graceFlagFor = (day: string) => `grace:${day.slice(0, 7)}`;
+
+function missedSchoolDays(fromDay: string, toDay: string, breakUntil?: string | null): string[] {
+  const missed: string[] = [];
+  for (let d = addDays(fromDay, 1); d < toDay; d = addDays(d, 1)) {
+    if (isSchoolDay(d, breakUntil)) {
+      missed.push(d);
+      if (missed.length >= 2) break;
+    }
+  }
+  return missed;
+}
+
 /**
  * The streak after practising on `day`. Weekends never break it (and add
  * nothing); a school day missed between the last one practised and this one
- * starts it over. Days of a class break (breakUntil, up to 30 days long) are
- * not school days.
+ * starts it over — unless the student has a streak of GRACE_MIN_STREAK+ and
+ * hasn't used their automatic monthly grace day for that month yet. Days of
+ * a class break (breakUntil, up to 30 days long) are not school days.
  */
-export function nextStreak(s: { streak: number; streakDay: string | null }, day: string, breakUntil?: string | null): { streak: number; streakDay: string | null } {
+export function nextStreak(
+  s: { streak: number; streakDay: string | null },
+  day: string,
+  breakUntil?: string | null,
+  flags?: string[]
+): { streak: number; streakDay: string | null; graceUsed?: string } {
   if (!isSchoolDay(day, breakUntil)) return s;
   if (s.streakDay === day) return s;
   if (!s.streakDay) return { streak: 1, streakDay: day };
   // A day before the last one counted (a late report, a device on another clock) changes nothing.
   if (s.streakDay > day) return s;
-  let missed = false;
-  for (let d = addDays(s.streakDay, 1); d < day; d = addDays(d, 1)) {
-    if (isSchoolDay(d, breakUntil)) {
-      missed = true;
-      break;
-    }
+  const missed = missedSchoolDays(s.streakDay, day, breakUntil);
+  if (missed.length === 0) return { streak: s.streak + 1, streakDay: day };
+  if (missed.length === 1 && flags && s.streak >= GRACE_MIN_STREAK) {
+    const flag = graceFlagFor(missed[0]);
+    if (!flags.includes(flag)) return { streak: s.streak + 1, streakDay: day, graceUsed: flag };
   }
-  return { streak: missed ? 1 : s.streak + 1, streakDay: day };
+  return { streak: 1, streakDay: day };
 }
 
-/** The streak as it stands today: 0 once a school day has gone by without practice. */
-export function currentStreak(s: { streak: number; streakDay: string | null }, today: string, breakUntil?: string | null): number {
+/** The streak as it stands today: 0 once a school day has gone by without practice (or 2 with a monthly grace pass). */
+export function currentStreak(
+  s: { streak: number; streakDay: string | null },
+  today: string,
+  breakUntil?: string | null,
+  flags?: string[]
+): number {
   if (!s.streakDay) return 0;
-  for (let d = addDays(s.streakDay, 1); d < today; d = addDays(d, 1)) if (isSchoolDay(d, breakUntil)) return 0;
-  return s.streak;
+  const missed = missedSchoolDays(s.streakDay, today, breakUntil);
+  if (missed.length === 0) return s.streak;
+  if (missed.length === 1 && flags && s.streak >= GRACE_MIN_STREAK && !flags.includes(graceFlagFor(missed[0]))) {
+    return s.streak;
+  }
+  return 0;
+}
+
+/** Whether a student's streak is currently saved by their monthly grace day, and whether they still have one left this month. */
+export function streakGraceState(
+  s: { streak: number; streakDay: string | null },
+  today: string,
+  breakUntil?: string | null,
+  flags: string[] = []
+): { graceProtected: boolean; graceAvailable: boolean } {
+  const graceAvailable = s.streak >= GRACE_MIN_STREAK && !flags.includes(graceFlagFor(today));
+  if (!s.streakDay || s.streak < GRACE_MIN_STREAK) return { graceProtected: false, graceAvailable };
+  const missed = missedSchoolDays(s.streakDay, today, breakUntil);
+  const graceProtected = missed.length === 1 && !flags.includes(graceFlagFor(missed[0]));
+  return { graceProtected, graceAvailable };
 }
 
 // ── What an exercise is, read from its ABC ─────────────────────────────────────

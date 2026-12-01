@@ -5,10 +5,10 @@ import { assignmentDoneFor } from "./practice";
 import {
   ASSIGNMENT_POINTS, EARLY_MS, EARLY_POINTS, EXERCISE_MIN_SECONDS, EXERCISE_POINTS, NEW_BEST_POINTS, POINTS_KEEP_DAYS,
   GAME_DAILY_CAP, GAME_MASTER, GAME_MASTER_ROUNDS, GAME_PASS, gameRoundPoints,
-  currentStreak, gradePoints, levelFrom, nextStreak, previousWeek, recommendedGoal, repeatFactor, scaled, tierOf, timePoints, weekOf,
+  currentStreak, gradePoints, levelFrom, nextStreak, previousWeek, recommendedGoal, repeatFactor, scaled, streakGraceState, tierOf, timePoints, weekLabel, weekOf,
   type Tier,
 } from "../points";
-import { badgeText, earnedLevels, type BadgeStats } from "../badges";
+import { BADGE_TOTAL, badgeText, earnedLevels, type BadgeStats } from "../badges";
 import { STEP_COUNT } from "../ladder";
 
 /**
@@ -313,10 +313,14 @@ async function awardLocked(
 
   // The streak: a school day with points (or a minute of practice) counts.
   if (rows.some((r) => r.points > 0) || input.credited >= 60) {
-    const s = nextStreak({ streak: st.streak, streakDay: st.streakDay }, day, breakUntil);
+    const s = nextStreak({ streak: st.streak, streakDay: st.streakDay }, day, breakUntil, st.flags);
     st.streak = s.streak;
     st.streakDay = s.streakDay;
     st.bestStreak = Math.max(st.bestStreak, st.streak);
+    if (s.graceUsed) {
+      flag(s.graceUsed);
+      earned.push({ label: "Streak saved!", points: 0, note: "Your monthly grace day kept your streak alive." });
+    }
   }
 
   const data = {
@@ -358,7 +362,7 @@ async function grantBadges(db: Tx | typeof prisma, studentId: string, s: BadgeSt
  * over at 6 pm in Houston, which would put an evening's try on tomorrow).
  */
 export async function awardAttempt(at: {
-  id: string; studentId: string; assignmentId: string; overall: number; pitch: number | null; rhythm: number | null; board: boolean; day: string;
+  id: string; studentId: string; assignmentId: string; overall: number; pitch: number | null; rhythm: number | null; board: boolean; day: string; showBadges?: boolean;
 }) {
   const prev = await prisma.pieceAttempt.aggregate({
     where: { assignmentId: at.assignmentId, studentId: at.studentId, id: { not: at.id }, overall: { not: null } },
@@ -369,7 +373,7 @@ export async function awardAttempt(at: {
     grades: [{ exerciseId: at.id, kind: "assigned", key: `a:${at.assignmentId}`, label: "Assignment", step: null, score: at.overall, pitch: at.pitch, rhythm: at.rhythm, clapped: at.pitch === null }],
     prevAssignmentBest: prev._max.overall ?? null,
     board: at.board,
-    showBadges: false,
+    showBadges: at.showBadges ?? false,
     trusted: true,
   });
 }
@@ -473,37 +477,87 @@ export async function closeLastWeeks(now = new Date()) {
 }
 
 /** The student's week: points, place, streak, the leaderboard and class goal, and badges not yet shown. */
-export async function myPoints(studentId: string, today: string) {
+export async function myPoints(
+  studentId: string,
+  today: string,
+  opts?: { classId?: string | null; preview?: boolean; summary?: boolean }
+) {
   const classes = (await pointsClasses(studentId)).sort((a, b) => a.position - b.position);
   if (!classes.length) return { on: false as const };
   const week = weekOf(today);
-  const cls = classes.find((c) => c.leaderboardOn) ?? classes[0];
-  await closeWeek(cls.id, previousWeek(week));
-  const [board, stats, unseen] = await Promise.all([
-    classWeekPoints(cls.id, week),
-    prisma.studentStats.findUnique({ where: { studentId }, select: { streak: true, streakDay: true } }),
-    prisma.badge.findMany({ where: { studentId, seenAt: null }, orderBy: { earnedAt: "asc" }, select: { id: true, badgeId: true, level: true, title: true } }),
-  ]);
-  if (unseen.length) await prisma.badge.updateMany({ where: { id: { in: unseen.map((b) => b.id) } }, data: { seenAt: new Date() } });
   const breakUntil = classes.map((c) => c.breakUntil).filter(Boolean).sort().pop() ?? null;
+
+  // Lightweight read-only summary for the navbar pill: never settles weeks or marks unseen badges seen.
+  if (opts?.summary) {
+    const [weekSum, stats, earnedBadges] = await Promise.all([
+      prisma.pointEvent.aggregate({ where: { studentId, week }, _sum: { points: true } }),
+      prisma.studentStats.findUnique({ where: { studentId }, select: { streak: true, streakDay: true, flags: true } }),
+      prisma.badge.count({ where: { studentId, givenById: null } }),
+    ]);
+    const flags = asList(stats?.flags);
+    return {
+      on: true as const,
+      points: weekSum._sum.points ?? 0,
+      streak: stats ? currentStreak(stats, today, breakUntil, flags) : 0,
+      badgeCount: { earned: earnedBadges, total: BADGE_TOTAL },
+    };
+  }
+
+  const cls =
+    (opts?.classId ? classes.find((c) => c.id === opts.classId) : null) ??
+    classes.find((c) => c.leaderboardOn) ??
+    classes[0];
+  const lastWeekRow = await closeWeek(cls.id, previousWeek(week));
+  const [board, stats, unseen, earnedBadges] = await Promise.all([
+    classWeekPoints(cls.id, week),
+    prisma.studentStats.findUnique({ where: { studentId }, select: { streak: true, streakDay: true, level: true, flags: true } }),
+    prisma.badge.findMany({ where: { studentId, seenAt: null }, orderBy: { earnedAt: "asc" }, select: { id: true, badgeId: true, level: true, title: true } }),
+    prisma.badge.count({ where: { studentId, givenById: null } }),
+  ]);
+  // In admin View-as-Student preview, show unseen badge celebrations without consuming the student's own seenAt.
+  if (!opts?.preview && unseen.length) {
+    await prisma.badge.updateMany({ where: { id: { in: unseen.map((b) => b.id) } }, data: { seenAt: new Date() } });
+  }
+  const flags = asList(stats?.flags);
   const mine = board.find((s) => s.id === studentId)?.points ?? 0;
   const ranked = board.filter((s) => s.points > 0);
   const place = mine > 0 ? ranked.findIndex((s) => s.id === studentId) + 1 : null;
   const above = place && place > 1 ? ranked[place - 2].points - mine : null;
   const total = board.reduce((n, s) => n + s.points, 0);
+  const grace = stats
+    ? streakGraceState(stats, today, breakUntil, flags)
+    : { graceProtected: false, graceAvailable: false };
   return {
     on: true as const,
+    classId: cls.id,
     className: cls.name,
+    classes: classes.map((c) => ({ id: c.id, name: c.name })),
     week,
     points: mine,
     place,
     behind: above,
-    streak: stats ? currentStreak(stats, today, breakUntil) : 0,
+    level: stats?.level ?? 0,
+    gamePoints: classes.some((c) => c.gamePoints),
+    badgeCount: { earned: earnedBadges, total: BADGE_TOTAL },
+    streak: stats ? currentStreak(stats, today, breakUntil, flags) : 0,
+    graceProtected: grace.graceProtected,
+    graceAvailable: grace.graceAvailable,
     streakDays: weekDaysPractised(await prisma.pointEvent.findMany({ where: { studentId, week, points: { gt: 0 } }, distinct: ["day"], select: { day: true } })),
     leaderboard: cls.leaderboardOn
       ? ranked.slice(0, 10).map((s, i) => ({ place: i + 1, name: s.id === studentId ? "You" : shortName(s.name), points: s.points, me: s.id === studentId }))
       : null,
     goal: { total, goal: goalOf(cls, board.length) },
+    lastWeek: lastWeekRow
+      ? {
+          week: lastWeekRow.week,
+          weekLabel: weekLabel(lastWeekRow.week),
+          top: (lastWeekRow.top as { name: string; points: number }[] | null) ?? [],
+          total: lastWeekRow.total,
+          goal: lastWeekRow.goal,
+          reached: lastWeekRow.reached,
+          extras: (lastWeekRow.extras ?? {}) as { streak?: { name: string; days: number }; improved?: { name: string } },
+        }
+      : null,
     newBadges: unseen.map((b) => ({ badgeId: b.badgeId, level: b.level, ...badgeText(b.badgeId, b.level, b.title)! })),
   };
 }
@@ -522,7 +576,8 @@ export async function myBadges(studentId: string) {
   return {
     stats: {
       seconds: stats?.seconds ?? 0, exercises: stats?.exercises ?? 0, graded: stats?.graded ?? 0, tries90: stats?.tries90 ?? 0,
-      tries100: stats?.tries100 ?? 0, onTime: stats?.onTime ?? 0, weeklyTop3: stats?.weeklyTop3 ?? 0, ensembles: stats?.ensembles ?? 0,
+      tries100: stats?.tries100 ?? 0, onTime: stats?.onTime ?? 0, gameCorrect: stats?.gameCorrect ?? 0,
+      weeklyTop3: stats?.weeklyTop3 ?? 0, ensembles: stats?.ensembles ?? 0,
       bestStreak: stats?.bestStreak ?? 0, level: stats?.level ?? 0, keys: asList(stats?.keys), flags: asList(stats?.flags),
     } satisfies BadgeStats,
     badges: badges.map((b) => ({ badgeId: b.badgeId, level: b.level, title: b.title, given: !!b.givenById, earnedAt: b.earnedAt.getTime() })),
