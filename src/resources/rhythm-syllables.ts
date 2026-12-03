@@ -207,6 +207,14 @@ export type CustomSyllables = {
   rest: string;
   /** The named figures, and any mixed ones the teacher has named too (absent: worked out note by note). */
   named: Record<NamedFigure, string[]> & Partial<Record<MixedFigure, string[]>>;
+  /**
+   * Say the beat's number on the beat: 1-and 2-and with "and" as the eighth
+   * off the beat, 1-ka-di-mi in Takadimi. Every note that starts on a beat
+   * takes the number in place of its first word ("tu-u" becomes "1-u"); notes
+   * off the beat and rests keep the set's words (a teacher's email, 3 December
+   * 2026). Absent: the set's words everywhere.
+   */
+  beatNumbers?: boolean;
 };
 
 export const MAX_SYLLABLE_LENGTH = 12;
@@ -336,21 +344,39 @@ export function checkCustomSyllables(value: unknown): Checked<CustomSyllables> {
     }
   }
   out.named = named;
+  if (v.beatNumbers === true) out.beatNumbers = true;
   return { ok: true, value: out as CustomSyllables };
+}
+
+/** On the beat, the beat's number in place of a word's first part: "tu-u" on beat 1 is "1-u". */
+function onBeatNumber(word: string, c: PositionContext): string {
+  if (c.offsetInMeasure % c.beatUnits !== 0) return word;
+  const cut = word.indexOf("-");
+  return String(c.beatNumber) + (cut > 0 ? word.slice(cut) : "");
 }
 
 /** A set as a working system, for the resolver. */
 export function customSyllableSystem(c: CustomSyllables): SyllableSystem {
+  const n = c.beatNumbers === true;
+  const num = (word: string): PositionSyllable => (n ? (ctx) => onBeatNumber(word, ctx) : word);
+  const named = Object.fromEntries(
+    Object.entries(c.named).map(([figure, words]) => [figure, (words as string[]).map(num)])
+  ) as Record<string, Syllable[]>;
+  const sixteenths = c.slots.map(num);
+  const eighths = c.eighths?.map(num);
+  const hint = n
+    ? `1, ${["1", c.eighths?.[1] ?? c.slots[2]].join("-")}, ${["1", ...c.slots.slice(1)].join("-")}`
+    : `${c.beat}, ${(c.eighths ?? [c.slots[0], c.slots[2]]).join("-")}, ${c.slots.join("-")}`;
   return {
     id: CUSTOM_SYLLABLE_ID,
     label: "Mine",
-    hint: `${c.beat}, ${(c.eighths ?? [c.slots[0], c.slots[2]]).join("-")}, ${c.slots.join("-")}`,
-    byName: { ...c.named } as Record<string, string[]>,
-    slots: [...c.slots],
-    ...(c.eighths ? { eighths: [...c.eighths] } : {}),
-    ...(c.compoundSlots ? { compoundSlots: [...c.compoundSlots] } : {}),
-    beat: c.beat,
-    sustain: (ctx) => c.holdStart + c.holdEach.repeat(ctx.crossedBeats.length),
+    hint,
+    byName: named,
+    slots: sixteenths,
+    ...(eighths ? { eighths } : {}),
+    ...(c.compoundSlots ? { compoundSlots: c.compoundSlots.map(num) } : {}),
+    beat: num(c.beat),
+    sustain: (ctx) => (n ? onBeatNumber(c.holdStart, ctx) : c.holdStart) + c.holdEach.repeat(ctx.crossedBeats.length),
     rest: c.rest,
   };
 }

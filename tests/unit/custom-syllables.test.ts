@@ -37,6 +37,29 @@ describe("custom syllables", () => {
     expect(by("eighthRestEighth")).toEqual(["rest", "ti"]);
   });
 
+  test("beat numbers: the number on the beat, the set's words off it (1-and, 2-and)", () => {
+    const set = { ...template("kodaly-ta-a"), eighths: ["ti", "and"] as [string, string], beatNumbers: true };
+    const checked = checkCustomSyllables(set);
+    expect(checked.ok && checked.value.beatNumbers).toBe(true);
+    const mine = customSyllableSystem(set);
+    const by = (name: string) => syllablesForFigure([...selectableRhythms, ...selectableCompoundRhythms].find((r) => r.name === name)!, mine);
+    expect(by("quarter")).toEqual(["1"]);
+    expect(by("eighthEighth")).toEqual(["1", "and"]);
+    expect(by("fourSixteenths")).toEqual(["1", "ka", "ti", "ka"]);
+    // A held note keeps its tail; a named figure numbers only its note on the beat.
+    expect(by("half")).toEqual(["1-a"]);
+    expect(by("dotQuarterEighth")).toEqual(["1-i", "ti"]);
+    expect(by("eighthQuarterEighth")).toEqual(["1", "co", "pa"]);
+    // Rests are not said, so they keep the rest word.
+    expect(by("quarterRest")).toEqual(["rest"]);
+    expect(by("eighthRestEighth")).toEqual(["rest", "and"]);
+    // Off, or a set saved before the option, reads as before.
+    const off = customSyllableSystem(template("kodaly-ta-a"));
+    expect(syllablesForFigure(selectableRhythms.find((r) => r.name === "quarter")!, off)).toEqual(["ta"]);
+    const unchecked = checkCustomSyllables({ ...template("kodaly-ta-a"), beatNumbers: false });
+    expect(unchecked.ok && "beatNumbers" in unchecked.value).toBe(false);
+  });
+
   test("every template passes its own checks", () => {
     for (const t of syllableTemplates) expect(checkCustomSyllables(t.syllables).ok).toBe(true);
   });

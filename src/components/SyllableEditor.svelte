@@ -184,6 +184,13 @@
           <label class="flex items-center gap-2 text-sm text-sr-ink-2">
             <input class={input} bind:value={draft.beat} aria-label="Quarter note" /> a quarter note
           </label>
+          <label class="flex items-start gap-2 text-sm text-sr-ink-2 mt-2">
+            <input type="checkbox" class="mt-1" bind:checked={draft.beatNumbers} data-beat-numbers />
+            <span>
+              Say the beat number on the beat
+              <span class="block text-xs text-sr-muted">1-and, 2-and: the number replaces the first word of any note that starts on a beat. Notes off the beat and rests keep your words.</span>
+            </span>
+          </label>
         </fieldset>
 
         <fieldset class="flex flex-col gap-1">
