@@ -32,7 +32,7 @@ import { EDUCATOR_ON_SALE } from "./plan";
 /** The plans as the pricing page and structured data state them. Keep in step with src/lib/plan.ts. */
 const ALL_OFFERS = [
   { name: "Free", price: "0", description: "10 exercises a month without an account, 50 with a free account" },
-  { name: "Pro", price: "19.99", description: "Unlimited exercises, the practice tools and abcTuner, for a year" },
+  { name: "Pro", price: "20.00", description: "Unlimited exercises, the practice tools and abcTuner, for a year" },
   { name: "Educator", price: "99", description: "Everything in Pro, plus classes, assignments, practice time and 100 student accounts, for a year" },
 ];
 

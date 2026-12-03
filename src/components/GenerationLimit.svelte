@@ -50,7 +50,7 @@
         <p><a class="underline font-extrabold" href={signupHref}>Create a free account</a></p>
       {:else}
         <p class="font-extrabold">That's this month's {GENERATION_LIMITS.free} exercises.</p>
-        <p>Pro is unlimited, with the tuner and practice tools, for $19.99 a year. Or wait for the 1st, when the count starts again.</p>
+        <p>Pro is unlimited, with the tuner and practice tools, for $20 a year. Or wait for the 1st, when the count starts again.</p>
         <p><a class="underline font-extrabold" href={upgradeHref}>Get Pro</a>, or <a class="underline font-extrabold" href="/account#plan">try it free for a month</a> (no card) if you have not had Pro.</p>
       {/if}
     </div>

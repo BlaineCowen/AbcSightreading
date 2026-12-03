@@ -50,6 +50,6 @@ describe("the free month's ending", () => {
     const e = noticeEmail({ plan: "pro", endsAt: inDays(6), kind: "trial" }, now, "u");
     expect(e.subject).toContain("free month");
     expect(e.text).toContain("Nothing is charged");
-    expect(e.text).toContain("$19.99");
+    expect(e.text).toContain("$20");
   });
 });

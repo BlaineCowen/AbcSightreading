@@ -6,7 +6,11 @@
   import { signedInUser } from "../lib/auth-client";
   import ChevronDown from "lucide-svelte/icons/chevron-down";
   import CircleQuestionMark from "lucide-svelte/icons/circle-question-mark";
+  import Flame from "lucide-svelte/icons/flame";
+  import Award from "lucide-svelte/icons/award";
   import { startTour, tourPageFor } from "../lib/tour";
+  import { livePoints } from "../lib/practice-tracker";
+  import { ownerSees } from "../lib/owner-flags";
   let isNavbarOpen = false;
   /** The page has the feedback form (Layout marks it on <body>). */
   const feedbackHere = typeof document !== "undefined" && document.body.dataset.feedback === "1";
@@ -51,16 +55,40 @@
    * nothing is drawn meanwhile, so the bar never flashes the wrong one.
    */
   let account: { email: string; accountType: "standard" | "educator" | "student" } | null | undefined = undefined;
-  signedInUser().then((u) => (account = u));
+  let pointsPill: { points: number; streak: number; badgeCount?: { earned: number; total: number } } | null = null;
+  const localDay = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  signedInUser().then((u) => {
+    account = u;
+    if (u && u.accountType !== "educator") {
+      fetch(`/api/points/me?day=${localDay()}&summary=1`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.on) pointsPill = { points: d.points, streak: d.streak, badgeCount: d.badgeCount };
+        })
+        .catch(() => {});
+    }
+  });
+  $: if ($livePoints && pointsPill) {
+    pointsPill = { ...pointsPill, points: $livePoints.week, streak: $livePoints.streak };
+  }
   /** Signed in, their own music too: My music (a student's songs are My library). */
   $: mine = !account
     ? null
     : account.accountType === "student"
       ? { href: "/library", short: "My library", full: "My library", line: "" }
       : { href: "/pieces", short: "My music", full: "My music", line: "" };
+  /** A teacher's classes (Blaine, 17 November 2026: they left the account page for /teach). */
+  $: teach = account && account.accountType !== "student" ? { href: "/teach", short: "Classes", full: "My classes", line: "" } : null;
   /** The games (Blaine, 2 November 2026: a section of its own up top). */
   const games = { href: "/games", short: "Games", full: "Games", line: "" };
-  $: links = mine ? [...pages, games, mine] : [...pages, games];
+  /** The owner's one tap into a Demo student's view (/student-view); not while already viewing as one. */
+  let studentView = false;
+  ownerSees("student-view").then((v) => (studentView = v && !(window as unknown as { __srViewAs?: unknown }).__srViewAs));
+  $: sv = studentView ? [{ href: "/student-view", short: "Student view", full: "Student view", line: "" }] : [];
+  $: links = [...pages, games, ...(mine ? [mine] : []), ...(teach ? [teach] : []), ...sv];
   $: nextHere = encodeURIComponent(here || "/");
 
   let navbar: HTMLElement;
@@ -188,6 +216,25 @@
         {#if mine}
           <a href={mine.href} class="sr-navlink text-[15px]" aria-current={isHere(mine.href) ? "page" : undefined}>{mine.short}</a>
         {/if}
+        {#if teach}
+          <a href={teach.href} class="sr-navlink text-[15px]" aria-current={isHere(teach.href) ? "page" : undefined}>{teach.short}</a>
+        {/if}
+        {#each sv as v}
+          <a href={v.href} class="sr-navlink text-[15px]">{v.short}</a>
+        {/each}
+        {#if pointsPill}
+          <a
+            href="/badges"
+            class="nav-pts"
+            aria-current={isHere("/badges") ? "page" : undefined}
+            title="{pointsPill.streak} day streak · {pointsPill.points} points this week · View badges"
+          >
+            <Flame size={15} aria-hidden="true" />
+            <span>{pointsPill.streak}</span>
+            <span class="nav-pts-sep" aria-hidden="true">·</span>
+            <span>{pointsPill.points} pts</span>
+          </a>
+        {/if}
         {#if tourHere}
           <button
             class="w-10 h-10 flex items-center justify-center rounded-full text-sr-ink-2 hover:text-sr-action-fg hover:bg-sr-track transition-colors"
@@ -222,6 +269,17 @@
             {page.full}
           </a>
         {/each}
+        {#if pointsPill}
+          <a
+            href="/badges"
+            class="flex items-center justify-between min-h-12 px-4 rounded-full text-base font-bold transition-colors {isHere('/badges') ? 'font-extrabold text-sr-action-fg bg-sr-tint' : 'text-sr-ink-2 hover:bg-sr-track'}"
+            aria-current={isHere("/badges") ? "page" : undefined}
+            on:click={() => (isNavbarOpen = false)}
+          >
+            <span class="inline-flex items-center gap-2"><Award size={18} aria-hidden="true" /> Badges</span>
+            <span class="nav-pts-mini"><Flame size={13} aria-hidden="true" /> {pointsPill.streak} · {pointsPill.points} pts</span>
+          </a>
+        {/if}
         {#if account !== undefined}
           <a
             href={account ? "/account" : `/login?next=${nextHere}`}
@@ -280,6 +338,35 @@
   .practice-item:hover, .practice-item:focus-visible { background: var(--sr-track); }
   .practice-item.is-here { background: var(--sr-tint); color: var(--sr-action-fg); }
   .practice-rule { height: 1px; margin: 0.3rem 0.85rem; background: var(--sr-hairline-2); }
+  .nav-pts {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--sr-peach);
+    color: var(--sr-peach-ink);
+    font-size: 13px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    text-decoration: none;
+    transition: filter 120ms ease;
+    margin-left: 4px;
+  }
+  .nav-pts:hover { filter: brightness(0.96); }
+  .nav-pts[aria-current="page"] { box-shadow: 0 0 0 2px var(--sr-action); }
+  .nav-pts-sep { opacity: 0.55; }
+  .nav-pts-mini {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--sr-peach);
+    color: var(--sr-peach-ink);
+    font-size: 12.5px;
+    font-weight: 800;
+  }
   .navbar-menu {
     transform: translateX(-100%);
     transition: transform 0.3s ease;

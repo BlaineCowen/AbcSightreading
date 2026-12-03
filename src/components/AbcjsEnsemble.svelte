@@ -17,6 +17,9 @@
   import { cubicOut } from "svelte/easing";
   import { ChevronDown, Eye, Minus, Plus, RefreshCw, X } from "lucide-svelte";
   import { usage, countGeneration, mayGenerate } from "../lib/usage";
+  import { exerciseTraits } from "../lib/points";
+  import { setExercise, startPractice } from "../lib/practice-tracker";
+  import PointsToast from "./PointsToast.svelte";
   import { createFullscreen } from "../lib/fullscreen";
   import { loadScoreView, saveScoreView, withLineSpacing, withMeasureNumbers, type ScoreView } from "../lib/score-view";
   import PlaybackBar from "./PlaybackBar.svelte";
@@ -289,6 +292,14 @@
       await tick();
       await render();
       void countGeneration();
+      setExercise({
+        ...exerciseTraits(abcFor(exercise, null)),
+        contest: false,
+        kind: preset ? "preset" : "own",
+        key: preset ? `ensemble:${preset.id}` : "own:ensemble",
+        label: preset ? `Ensemble, ${preset.label}` : "ensemble (your settings)",
+        step: null,
+      });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       // The writer's own words name a chord; a teacher needs what to do.
@@ -448,6 +459,7 @@
     const seen = new IntersectionObserver(([entry]) => (setbarInView = entry.intersectionRatio >= 0.6), { threshold: [0, 0.6, 1] });
     if (setbarEl) seen.observe(setbarEl);
     settings = settingsFromQuery(location.search);
+    startPractice({ page: "ensemble", assignmentId: null, isBusy: () => isPlaying });
     void loadSaved();
     void generate();
     return () => {
@@ -697,6 +709,7 @@
     >Click</button>
   </svelte:fragment>
 </PlaybackBar>
+<PointsToast />
 
 <style>
   /* The settings row, popovers and score toolbar: the Piano page's, copied (it copies the Unison page's). */

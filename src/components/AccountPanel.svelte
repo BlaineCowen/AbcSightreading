@@ -267,7 +267,7 @@
         </p>
         <FreeMonthOffer on:claimed={async () => { billing = await billingStatus(true); notice = "Your free month of Pro has started. Enjoy it!"; }} />
         <div class="rounded-md border border-sr-hairline bg-sr-raise p-3 flex flex-col gap-2">
-          <p class="text-sm text-sr-ink"><strong>Pro: $19.99 a year.</strong> Unlimited exercises, abcTuner, and the practice tools beside the music: tuner, metronome, drone, starting pitches.</p>
+          <p class="text-sm text-sr-ink"><strong>Pro: $20 a year.</strong> Unlimited exercises, abcTuner, and the practice tools beside the music: tuner, metronome, drone, starting pitches.</p>
           <ReferralNote />
           <button class="sr-btn text-sm self-start" on:click={() => checkout("pro")} disabled={upgrading || !billing.billingEnabled}>Get Pro</button>
           <p class="text-xs text-sr-muted">Paying with a school purchase order? <a class="underline font-bold" href="#quote">Send a quote to your purchasing office</a>.</p>

@@ -1,0 +1,135 @@
+---
+import Layout from "../layouts/Layout.astro";
+import BadgeWall, { type LevelledItem, type OnceItem, type TeacherItem } from "../components/BadgeWall.svelte";
+import { currentUser } from "../lib/server/api";
+import { isAdmin } from "../lib/server/admin";
+import { myBadges, pointsClasses } from "../lib/server/points";
+import { BADGE_TOTAL, LEVELLED, ONCE, TEACHER_BADGES, badgeProgress } from "../lib/badges";
+
+/**
+ * A student's badges (badges.ts): server-computed progress and earned dates,
+ * handed to BadgeWall.svelte so clicking any medallion inspects its full
+ * milestone ladder and replays the Spotlight Flip celebration.
+ */
+const user = await currentUser(Astro.request);
+if (!user) return Astro.redirect("/login?next=/badges");
+Astro.response.headers.set("Cache-Control", "private, no-store");
+const on = isAdmin(user) || (await pointsClasses(user.id)).length > 0;
+const data = on ? await myBadges(user.id) : null;
+
+const fmtDate = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const rowsOf = (id: string) => data?.badges.filter((b) => b.badgeId === id && !b.given) ?? [];
+const levelOf = (id: string) => Math.max(0, ...rowsOf(id).map((b) => b.level));
+const earnedDateOf = (id: string, level?: number) => {
+  const row = rowsOf(id).find((b) => (level ? b.level === level : true));
+  return row ? fmtDate(row.earnedAt) : null;
+};
+
+const earnedCount = data ? data.badges.filter((b) => !b.given).length : 0;
+const totalPct = Math.round((earnedCount / Math.max(1, BADGE_TOTAL)) * 100);
+
+const allLevelled: (LevelledItem & { group: string })[] = LEVELLED.map((b) => {
+  const level = levelOf(b.id);
+  const prog = data ? badgeProgress(b, data.stats, level) : { percent: 0, label: "", nextLevelNum: 1 };
+  return {
+    id: b.id,
+    name: b.name,
+    icon: b.icon,
+    colour: b.colour,
+    group: b.group,
+    level,
+    maxLevel: b.levels.length,
+    says: b.says(b.levels[Math.max(0, level - 1)]),
+    bar: prog.percent,
+    progress: prog.label,
+    nextLevelNum: prog.nextLevelNum,
+    milestones: b.levels.map((need, idx) => {
+      const lv = idx + 1;
+      const earned = lv <= level;
+      return {
+        level: lv,
+        says: b.says(need),
+        earned,
+        earnedAt: earned ? earnedDateOf(b.id, lv) : null,
+      };
+    }),
+  };
+});
+
+const keepGoing: LevelledItem[] = allLevelled.filter((x) => x.group === "keep-going");
+const skillsLevelled: LevelledItem[] = allLevelled.filter((x) => x.group === "skills");
+const almostThere: LevelledItem[] = data
+  ? allLevelled
+      .filter((x) => x.nextLevelNum !== null && x.bar > 0)
+      .sort((a, b) => b.bar - a.bar)
+      .slice(0, 3)
+  : [];
+
+const mapOnce = (group: string): OnceItem[] =>
+  ONCE.filter((b) => b.group === group).map((b) => ({
+    id: b.id,
+    name: b.name,
+    icon: b.icon,
+    colour: b.colour,
+    says: b.says,
+    done: levelOf(b.id) > 0,
+    when: earnedDateOf(b.id),
+  }));
+
+const skillsOnce = mapOnce("skills");
+const effortOnce = mapOnce("effort");
+
+const given: TeacherItem[] = (data?.badges.filter((b) => b.given) ?? []).map((g, idx) => {
+  const t = TEACHER_BADGES.find((x) => x.id === g.badgeId);
+  return {
+    key: `${g.badgeId}-${g.level}-${idx}`,
+    badgeId: g.badgeId,
+    name: g.title || t?.name || "A badge",
+    icon: t?.icon ?? "award",
+    colour: t?.colour ?? "tint",
+    when: fmtDate(g.earnedAt),
+  };
+});
+---
+
+<Layout title="Badges | abcSightReading" description="Your badges." noindex themable>
+  <div class="w-full max-w-5xl mx-auto px-4 py-6 flex flex-col gap-6">
+    <header class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <a class="sr-link text-sm" href="/">← Home</a>
+        <h1 class="text-3xl sm:text-4xl font-bold text-sr-ink">Badges</h1>
+      </div>
+      {data && (
+        <div class="summary">
+          <div class="flex items-center justify-between gap-3 text-xs font-extrabold text-sr-ink">
+            <span>{earnedCount} of {BADGE_TOTAL} earned</span>
+            <span class="text-sr-muted tabular-nums">{totalPct}%</span>
+          </div>
+          <div class="prog"><i style={`width:${totalPct}%`}></i></div>
+        </div>
+      )}
+    </header>
+
+    {!data ? (
+      <p class="sr-panel p-5 text-sr-muted">Badges are coming soon.</p>
+    ) : (
+      <BadgeWall
+        client:load
+        earnedCount={earnedCount}
+        total={BADGE_TOTAL}
+        almostThere={almostThere}
+        keepGoing={keepGoing}
+        skillsLevelled={skillsLevelled}
+        skillsOnce={skillsOnce}
+        effortOnce={effortOnce}
+        given={given}
+      />
+    )}
+  </div>
+</Layout>
+
+<style>
+  .summary { min-width: 12rem; background: var(--sr-raise); border: 1px solid var(--sr-hairline); border-radius: 18px; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .prog { width: 100%; height: 7px; background: var(--sr-track); border-radius: 999px; overflow: hidden; }
+  .prog i { display: block; height: 100%; background: var(--sr-action); border-radius: 999px; }
+</style>

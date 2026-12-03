@@ -28,6 +28,9 @@
   import TourHelpButton from "./tour/TourHelpButton.svelte";
   import CountInBadge from "./CountInBadge.svelte";
   import { countGeneration, mayGenerate } from "../lib/usage";
+  import { exerciseTraits } from "../lib/points";
+  import { setExercise, startPractice } from "../lib/practice-tracker";
+  import PointsToast from "./PointsToast.svelte";
   import { withCopyright, styleCopyright } from "../lib/copyright";
   import { countInMeasures, showCountIn, hideCountIn } from "../lib/count-in";
   import { drumPatternFor } from "../lib/playback-click";
@@ -277,6 +280,14 @@
       await tick();
       await render();
       void countGeneration();
+      setExercise({
+        ...exerciseTraits(withBarsPerLine(ex, 4)),
+        contest: false,
+        kind: edited ? "own" : "preset",
+        key: edited ? "own:piano" : `piano:${levelId}`,
+        label: edited ? "piano (your settings)" : `Piano, ${level.label}`,
+        step: null,
+      });
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -523,6 +534,7 @@
     const seen = new IntersectionObserver(([entry]) => (setbarInView = entry.intersectionRatio >= 0.6), { threshold: [0, 0.6, 1] });
     if (setbarEl) seen.observe(setbarEl);
     ({ levelId, settings } = settingsFromQuery(location.search));
+    startPractice({ page: "piano", assignmentId: null, isBusy: () => isPlaying });
     void generate();
     return () => {
       document.removeEventListener("pointerdown", away, true);
@@ -812,6 +824,7 @@
     >Click</button>
   </svelte:fragment>
 </PlaybackBar>
+<PointsToast />
 
 <style>
   /* From here to the phone block: the Unison page's settings row, popovers and score toolbar, copied (AbcjsSingle). */

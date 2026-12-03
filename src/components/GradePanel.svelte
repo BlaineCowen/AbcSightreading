@@ -484,7 +484,7 @@
 
   <div class="bg-sr-raise border border-sr-hairline rounded-2xl shadow-xl px-3 py-2 flex items-center gap-2 sm:gap-3 min-h-[56px]">
     {#if allowed === false}
-      <p class="flex-1 text-sm text-sr-ink-2">{rhythmOnly ? "Grade scores your clapping, note by note, for you or a whole class." : "Grade scores your singing, note by note."} It's part of Pro, $19.99 a year.</p>
+      <p class="flex-1 text-sm text-sr-ink-2">{rhythmOnly ? "Grade scores your clapping, note by note, for you or a whole class." : "Grade scores your singing, note by note."} It's part of Pro, $20 a year.</p>
       <a class="sr-btn text-sm px-4 py-2 shrink-0" href={signedIn ? "/account#plan" : `/login?mode=signup&next=${encodeURIComponent("/account#plan")}`}>Get Pro</a>
     {:else if v.phase === "idle" && board}
       <div class="flex-1 min-w-0 flex flex-col gap-0.5">

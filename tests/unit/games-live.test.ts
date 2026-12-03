@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { checkAnswer, checkGame, publicGame, rhythmTimes, type LiveGame, type RhythmRound } from "../../src/lib/games/live-game";
 import { countInLag, LAG_MAX_MS, roomLag } from "../../src/lib/games/game-lag";
-import { addRound, scoreRhythm, scoreTune, shareRight, TUNE_SPEED_BONUS } from "../../src/lib/games/game-score";
+import { addRound, scoreRhythm, tapMarks, scoreTune, shareRight, TUNE_SPEED_BONUS } from "../../src/lib/games/game-score";
 import { playerName, playerTag } from "../../src/lib/games/game-names";
 import { RHYTHM_LEVELS, roundParams } from "../../src/lib/games/rhythm-levels";
 import type { GradeNote } from "../../src/lib/grade";
@@ -70,6 +70,16 @@ describe("a rhythm round's score", () => {
     const s = scoreRhythm({ round, schedule, beatUnits: 8, taps: play(200, { countIn: false }), strictness: "standard", roomLagMs: 200 });
     expect(s.lagFrom).toBe("room");
     expect(s.points).toBe(100);
+  });
+  test("each tap is put back on the beat it was graded at, the count-in left out", () => {
+    // 120 ms behind the screen; the fourth note a sixteenth late, and an extra tap at beat 2.5.
+    const taps = [...play(120, { nudge: [3, 125] }), t.musicAt + 2.5 * t.beatMs + 120].sort((a, b) => a - b);
+    const presses = taps.map((x) => ({ t: x, up: x + 100 }));
+    const s = scoreRhythm({ round, schedule, beatUnits: 8, taps, presses, strictness: "standard" });
+    const marks = tapMarks(s, presses, round, 8);
+    expect(marks.map((m) => m.kind)).toEqual(["right", "right", "right", "close", "extra", "right"]);
+    expect(marks.map((m) => Math.round(m.beat * 100) / 100)).toEqual([0, 1, 1.5, 2.25, 2.5, 3]);
+    expect(marks[0].up).toBeCloseTo(0.2, 5);
   });
   test("nothing tapped scores nothing", () => {
     expect(scoreRhythm({ round, schedule, beatUnits: 8, taps: [], strictness: "standard" }).points).toBe(0);

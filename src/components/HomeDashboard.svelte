@@ -11,6 +11,7 @@
   import Users from "lucide-svelte/icons/users";
   import AudioLines from "lucide-svelte/icons/audio-lines";
   import StudentAssignments from "./StudentAssignments.svelte";
+  import PointsWeek from "./PointsWeek.svelte";
   import PipFace from "./PipFace.svelte";
   import { FIRST_STEP_HREF } from "../lib/tour";
 
@@ -167,7 +168,7 @@
       </div>
     {/if}
     {#if accountType === "educator"}
-      <a class="tile bg-sr-sky text-sr-sky-ink" href="/account#students">
+      <a class="tile bg-sr-sky text-sr-sky-ink" href="/teach">
         <Users size={26} aria-hidden="true" />
         <span class="tile-title">Classes</span>
         <span class="tile-line">Students, assignments and progress</span>
@@ -196,7 +197,14 @@
   {/if}
 
   {#if accountType === "student"}
-    <StudentAssignments initial={assignments} />
+    <div class="student-grid">
+      <StudentAssignments initial={assignments} fullWidth />
+      <!-- Points and the class leaderboard (points.ts): nothing unless they are on for this student. -->
+      <PointsWeek fullWidth />
+    </div>
+  {:else if accountType === "standard"}
+    <!-- Standard accounts enrolled in a class (e.g., Google sign-in students) still see their class week card. -->
+    <PointsWeek />
   {/if}
 
   {#if offerOpen}
@@ -320,6 +328,12 @@
   .tile :global(svg) { margin-bottom: 0.35rem; }
   .tile-title { font-size: 1.1rem; font-weight: 800; line-height: 1.2; }
   .tile-line { font-size: 0.85rem; line-height: 1.35; opacity: 0.9; }
+  .student-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: 1rem;
+    align-items: start;
+  }
   .chip {
     font-size: 0.78rem;
     font-weight: 800;

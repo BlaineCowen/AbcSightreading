@@ -136,7 +136,7 @@
   const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
   const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   const input = "w-full rounded-[14px] border-2 border-sr-hairline bg-sr-raise text-sr-ink text-sm px-3 py-2";
-  $: total = form.plan === "pro" ? 1999 : 9900 + form.packs * 2500;
+  $: total = form.plan === "pro" ? 2000 : 9900 + form.packs * 2500;
   // Who can ask: Pro for anyone on the free plan, Educator (while on sale) for anyone short of it.
   $: canPro = currentPlan === "free" || (currentPlan === "pro" && wontRenew);
   $: canEducator = educatorOnSale && (currentPlan !== "educator" || wontRenew);
@@ -212,7 +212,7 @@
           <legend class="text-sm font-bold text-sr-ink mb-1">Plan</legend>
           <div class="flex gap-2 flex-wrap">
             {#if canPro}
-              <button type="button" class="sr-tok {form.plan === 'pro' ? 'sr-on' : ''}" on:click={() => (form.plan = "pro")} aria-pressed={form.plan === "pro"}>Pro · $19.99 a year</button>
+              <button type="button" class="sr-tok {form.plan === 'pro' ? 'sr-on' : ''}" on:click={() => (form.plan = "pro")} aria-pressed={form.plan === "pro"}>Pro · $20 a year</button>
             {/if}
             {#if canEducator}
               <button type="button" class="sr-tok {form.plan === 'educator' ? 'sr-on' : ''}" on:click={() => (form.plan = "educator")} aria-pressed={form.plan === "educator"}>Educator · $99 a year</button>

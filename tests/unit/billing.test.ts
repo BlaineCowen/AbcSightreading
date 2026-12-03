@@ -14,7 +14,7 @@ import { seatsTotal } from "../../src/lib/seats";
  *
  * Without an account: 10 exercises a month, counted in the browser - a nudge
  * to make an account, which is free. A free account: 50 a month, counted on
- * the server. Pro ($19.99/yr) and Educator ($99/yr): unlimited, and a student
+ * the server. Pro ($20/yr) and Educator ($99/yr): unlimited, and a student
  * in a paying teacher's class gets what the class has.
  */
 

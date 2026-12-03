@@ -2,6 +2,7 @@ import { del, get, head, list } from "@vercel/blob";
 import { prisma } from "./db";
 import { serverEnv } from "./env";
 import { roleIn } from "./practice";
+import { practiceDay } from "../practice";
 import { shortUsername } from "./students";
 import { loadScore } from "./pieces";
 import { partsFor, pieceAssignmentOf } from "../pieces/assign";
@@ -134,6 +135,8 @@ export async function finishAttempt(
   assignmentId: string,
   attemptId: string,
   result: { overall: number; pitch: number | null; rhythm: number; marks: Mark[] },
+  /** The sending device's calendar day, for points (practiceDay checks it). */
+  localDay?: unknown,
 ) {
   const at = await ownOpenAttempt(userId, assignmentId, attemptId);
   if (at.finishedAt) throw new AttemptError("This attempt is already graded.", 409);
@@ -142,7 +145,23 @@ export async function finishAttempt(
     data: { finishedAt: new Date(), overall: result.overall, pitch: result.pitch, rhythm: result.rhythm, marks: result.marks },
     select: SUMMARY,
   });
-  return summaryOf(row);
+  // Points for the student whose try it is (the board's included): never in the way of the grade.
+  // When the student submitted their own non-board try, return the award so the page can celebrate right away.
+  const board = isBoardTest(at.assignment.params);
+  const selfSubmit = !board && userId === at.studentId;
+  const points = await import("./points")
+    .then((p) =>
+      p.awardAttempt({
+        id: at.id, studentId: at.studentId, assignmentId,
+        overall: result.overall, pitch: result.pitch, rhythm: result.rhythm,
+        board, day: practiceDay(localDay), showBadges: selfSubmit,
+      }),
+    )
+    .catch((e) => {
+      console.error("points", e);
+      return null;
+    });
+  return selfSubmit && points ? { ...summaryOf(row), points } : summaryOf(row);
 }
 
 /** May this student upload a take to `pathname`? Their own attempt, recently started, with no take yet. */

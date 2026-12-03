@@ -7,7 +7,7 @@ Moved out of CLAUDE.md on 27 October 2026, word for word. Read it before touchin
 Better Auth (`src/lib/server/auth.ts`) on Prisma ORM 7 + Prisma Postgres
 (`DATABASE_URL`; one database shared by Development, Preview and Production).
 Email/password with reset and a confirmation email (sent through Resend, not
-required to sign in), plus Google when `GOOGLE_CLIENT_ID`/`_SECRET` are set.
+required to sign in), plus Google when `GOOGLE_CLIENT_ID`/`_SECRET` are set. Google is never joined to an account made with a password whose email was never confirmed (Better Auth's `requireLocalEmailVerified`, kept on: someone could make an account with another person's email first); the callback comes back with `?error=account_not_linked`, and AuthForm says the email already has an account with a password and to sign in with it (17 November 2026: a Princeton ISD teacher tried Google three times with only "did not work").
 Auth endpoints live under `/api/auth/*`; pages are `/login` (also
 `?mode=signup|forgot|student`), `/reset-password`, `/account`.
 
@@ -82,7 +82,19 @@ to sign in, each class from a new page. The cards print from the end of
 <body> (`toBody`): inside the Classes tab they printed blank, since
 globals.css hides every `.tab-panel` in print. A class with no
 code says how to get one. `bun run scripts/demo-classes.ts` lists, creates or
-removes "Demo: ..." classes with roster-made students on a teacher's account.
+removes "Demo: ..." classes with roster-made students on a teacher's account. `scripts/demo-activity.ts plan|create|remove` gives those classes two
+school weeks of life (18 November 2026, Blaine: to see students "doing
+assignments, earning badges" without making accounts): an assignment each
+and two game assignments (noted "Simulated"), practice rows a day with
+points.ts `award` on that day (points, streaks, levels, badges as the site
+makes them), game rounds, last week settled (`closeWeek`), a teacher's
+badge. It refuses unless every student is a student account in that
+teacher's Demo classes only. Points need the owner known: run with
+`ADMIN_EMAILS` set (from `DEV_SIGN_IN_EMAIL` in .env), or `award` returns
+null for every student. `remove` deletes what it made and puts back the
+stats rows it found (`~/.abc-demo-activity.json`). It writes to the shared
+database, so the activity shows on the live site's Demo classes too;
+`scripts/activity.ts` leaves the Demo classes' students and assignments out.
 
 **Rosters from Google Classroom and ClassLink** (10 October 2026; setup
 outside the code in notes/rostering-setup.md). Google Classroom: on a class
@@ -184,6 +196,25 @@ one; it is done once a try is graded (`withAttempts`, as a checkpoint). Tested
 student saved (best and done in the class's assignments), Next student showed
 1 of 8 done, then deleted.
 
+**Picking a board test up again** (18 November 2026, Blaine: "let me select
+the assignment from that menu ... go back to an existing assignment to keep
+building on it with more classes, or create a new one. Make the user aware
+that selecting an assignment changes the current presets"). Grade a class
+one by one now opens on the teacher's board tests (from
+`/api/assignments/teaching`, one row a test however many classes, by
+`group`), with "+ New test from this page's settings" under them (straight
+to the form when there are none). A test opened lists its classes, each
+with Open the names, and Add more classes (`POST /api/assignments/<id>/copy`,
+then the first new one opens). A butter note says the page will switch to
+the test's settings: opening an assignment applies its preset and the page
+saves it as its own (`sightReadingOptions`), so what was set up is replaced.
+During a board test the toolbar's Clap and grade button is hidden: the
+student presses Ready in the Grade strip, and the other button was easy to
+hit (Blaine: "remove the clap and grade action when a student is about to
+take their test"). Checked 18 November on the dev server: the list, the
+note, a test added to a Demo class and opened at its names, a name tapped
+(only Ready shows), then that copy deleted.
+
 **Graded attempts sent the wrong link from 10 October to 16 November 2026.** The
 Unison page had a function `exerciseLink` (the attempt's exercise path) and a
 reactive `exerciseLink` (the share address, from 21 September); the reactive one
@@ -266,6 +297,11 @@ counts it as sensitive, so until the app is verified for it teachers see the
 unverified-app warning on that step (notes/rostering-setup.md 1e). ClassLink
 grades (OneRoster) wait for a district.
 
+**Game assignments** (18 November 2026) are not `Assignment` rows: they have
+their own tables (`GameAssignment`, `GameAssignmentResult`) so main's
+practice pages never meet a page they don't know; docs/claude/games.md,
+"Assigning a game".
+
 **Creating an assignment** (10 October 2026; `AssignmentWizard.svelte`,
 handoff `src/lib/assignment-draft.ts`, tests `assignment-draft.test.ts`):
 Create assignment at the top of /account's Students (for any classes; the
@@ -282,6 +318,117 @@ New exercise switched off. A song is AssignPieceForm, with an upload in place.
 Every song assigned goes into its class's library (`ClassPiece`, kept after
 the assignment, gone with the class or piece); students open it whole, any
 part, ungraded, from `/library` and their home page (PieceViewer `library`).
+
+**Points, streaks, badges and the weekly leaderboard** (16 November 2026,
+Blaine: points "like Duolingo" with "a weekly leaderboard", and "they can't
+just do easy ex over and over. Has to be diminishing returns"; the design was
+approved from mockups first). Owner only while tried out: students of an
+owner's classes (`pointsClasses`: the class's teacher `isAdmin`), the teacher
+panel behind `ownerSees("points")`. Rules `src/lib/points.ts` and
+`src/lib/badges.ts` (tests `points.test.ts`; end to end `scripts/check-points.ts`,
+28 checks in the browser and on the server, its header has the dev server's
+`ADMIN_EMAILS` it needs), server `src/lib/server/points.ts`,
+tables `PointEvent` (one row an award, deleted after 60 days by the daily cron),
+`StudentStats` (lifetime counts, level, bests, keys, flags, school-day streak),
+`Badge` (one row a level, or given by a teacher), `ClassWeek` (a settled week),
+and on `Class` `leaderboardOn` (default on), `weeklyGoal` (null: 100 a student,
+at least 300) and `breakUntil` (a break's school days never end a streak).
+- No requests of their own: the practice tracker (`practice-tracker.ts`) learns
+  what the exercise on the page is (`setExercise`, Unison and Choral
+  `pointsMeta`: an assignment, a ladder step by number, a contest level or
+  course step as it is, else the student's own settings), reports it once the
+  student has practised 20 s on it, and reports a graded run outside an
+  assignment (`noteGrade`) at once, inside `/api/practice`'s body
+  (`points`). Assignment attempts are scored on the server (`finishAttempt` ->
+  `awardAttempt`), the board's included. `PointsToast` shows the answer.
+- Diminishing returns: 10 at the student's level or harder (level = highest
+  step practised 3 times), 5 within 3 steps below, 2 further below, 5 for their
+  own settings, 10 an assignment; the same step or level the same day full 3
+  times, then half (4 to 6), a quarter (7 to 10), nothing after; past 200 a day
+  everything half; an exercise only after 20 s, and the server allows no more
+  exercises than the day's credited seconds / 20 + 2. Grades: 10, +10 at 80%,
+  +25 at 100% (bonus only at their level or assigned), once an exercise (a
+  better retry earns the difference); +10 a new best on a step; 25 an
+  assignment done (+10 two days early); a point a minute of practice, 30 a day.
+- Weeks start Monday; a week is settled on the first look after it ends
+  (`closeWeek`): top three get Weekly Winner, everyone Ensemble if the goal was
+  reached. Student card `PointsWeek` (home and /account), `/badges` (drawn on
+  the server), teacher `ClassPoints` in each class card, `/winners/<classId>`
+  for the board. Names to classmates are first name and last initial.
+- State, checked 16 November 2026 (Blaine: "check for state issues"), each
+  proved against the database with 10 awards at once: one student's awards run
+  one at a time (`award` holds `pg_advisory_xact_lock` on the student inside a
+  transaction; before it, two reports read the same day and stats and the
+  second write undid the first). Exercise rows are `<choice>#<exercise id>`
+  (a report sent twice counts once, so the tracker re-sends points after a
+  network failure); grade rows `g:<exercise id>|<score>|<choice>`. A grade
+  counts only for an exercise reported that day (attempts are `trusted`), and
+  grades decay by choice like exercises (before, grading easy exercises over
+  and over was a farm). The server rewrites the choice (`choiceKey`: steps by
+  number 1 to STEP_COUNT, own settings as `own:<page>`, assignments by id), so
+  a hand-made report cannot dodge repeats with new keys. Attempts take the
+  device's day (`finishAttempt` body `day`): UTC turns over at 6 pm in Houston
+  and put evening tries on tomorrow, which reset streaks; a day before the
+  streak's last one now changes nothing. Weeks settle from the daily cron too
+  (`closeLastWeeks`), in a transaction with their counts, so a week nobody
+  looked at still gives Weekly Winner and Ensemble, and two settlings at once
+  count once. `Badge` is unique on (student, badge, level); a teacher's badge
+  given again is its next level. `pointsClasses` is cached 5 minutes an
+  instance for `award` (every student's report asks).
+- Still open, by design or small: the level only goes up (a student who reads
+  a hard step 3 times earns less on easier ones after); the step number and a
+  level's name come from the page, so a student hand-crafting requests could
+  claim a harder step (bounded by the time cap); a student in two owner classes
+  sees the first class's board.
+- Ear-training games earn when the class's teacher turns **Games earn
+  points** on (17 November 2026; games.md, Ear training): server-dealt
+  rounds, at most 50 a day, Good Ears badge.
+- Not yet: game answers in hosted games (Live Winner is not in the catalogue),
+  Piano and Ensemble exercises (they count as own settings only if a tracker
+  runs there; it does not).
+
+**The classes page, /teach** (17 November 2026, Blaine: "I don't see the
+assignments page in my account. We need to organize that all better"; he
+picked a page of its own over tabs on /account). Before, /account had four
+tabs and its Classes tab listed every class twice: under Students (code,
+roster, assignments, points) and again under Classes (course checklists).
+Now:
+- `/account` is Account and plan and Rhythm syllables, with a link to
+  /teach. Old links still land: `?assign`, `?classroom` and `?seats` (the
+  assignment draft, Google's and Stripe's returns) redirect on the server;
+  `#students`, `#classes` and `#assignments` in its script (also when the hash
+  changes in place). Internal links, the founders email, the seat checkout and
+  the Google callbacks point at /teach.
+- `/teach` (`src/pages/teach.astro`, noindex, robots Disallow; signed out to
+  sign-in, a student to /account): tabs Classes and Assignments (educator).
+  Classes is `EducatorStudents.svelte`: a top card (seats, new class, Create
+  assignment, print all cards, OneRoster) and one card per class, in the
+  teacher's order (`lib/classes` store), with name, student count, join code,
+  move, rename and delete on top, and four tabs inside: Students (roster,
+  adding students, cards, Google Classroom), Course (`ClassCourse.svelte`, the
+  checklist pulled out of ClassProgress), Assignments (`ClassAssignments`)
+  and Points (owner only, `ClassPoints`). A class with no students opens on
+  Students, the rest on Assignments; arrow keys move along the tabs. A
+  teacher without the Educator plan gets `ClassProgress` (course checklists
+  only, through the same ClassCourse) and no Assignments tab.
+- The menu has **Classes** for every signed-in account but a student's.
+- End to end: `scripts/check-teach.ts` (24 checks; it adds, renames and
+  deletes a "Teach test (delete me)" class).
+
+**The Assignments tab** (16 November 2026, Blaine: "click an assignment ...
+open it again and assign to more students"; `TeacherAssignments.svelte`, an
+educator-only tab, on /teach since 17 November, `#assignments`). Every assignment in every
+class, newest first (`teacherAssignments`, `GET /api/assignments/teaching`,
+loaded when the tab is first shown). Ones with the same page, preset key,
+title and params are one row (`group`): the same assignment in several
+classes. Opened, it lists its classes with done counts and Open (Test on the
+board for a board test), and **Give it to more classes** copies it
+(`copyAssignment`, `POST /api/assignments/<id>/copy { classIds }`): settings,
+title, minutes, due date and note, never the Classroom link; a song also goes
+into the class's library; a board test is owner only, as when made. There is
+no per-student assigning: a class's students all have its assignments,
+students added later too. Checked on the dev server 16 November (a song
+copied to a demo class, grouped as 2 classes, then removed).
 
 A preset holds every setting on its page (Choral `getCurrentParams`, Unison
 `currentOptions`): generation, display (lyrics, chords, cursor, hidden and
@@ -308,10 +455,10 @@ presets once; the server dedupes by name + creation time.
   `prisma generate`).
 - Billing: Better Auth's Stripe plugin (auth.ts, only when `STRIPE_SECRET_KEY`
   and `STRIPE_WEBHOOK_SECRET` are set; webhook `/api/auth/stripe/webhook`).
-  Pro $19.99/yr and Educator $99/yr, found by price lookup key
+  Pro $20/yr (was $19.99 until 1 Dec 2026) and Educator $99/yr, found by price lookup key
   (`pro_yearly`, `educator_yearly`, `seat_pack_25` - `src/lib/server/stripe.ts`),
   so the sandbox and live accounts need the same keys and no price ids live in
-  code. Prices are tax-inclusive: everyone pays $19.99, $99 or $25 flat, and
+  code. Prices are tax-inclusive: everyone pays $20, $99 or $25 flat, and
   any tax owed comes out of it. Checkout asks Stripe Tax only once it is
   active (`taxReady`); a school is billed tax-exempt through a quote. Pro -> Educator is `subscription/upgrade` with
   the existing `subscriptionId`. Seat packs are a one-time checkout
@@ -451,3 +598,24 @@ only: `/api/billing` returns `owner: isAdmin(user)`, read through the cached
 address turns it off, to see the page as everyone does. It only hides UI:
 server work behind such a feature checks `isAdmin(user)` itself. Delete the
 name and its checks when the feature ships.
+
+## Student view: the owner sees the site as a student (29 Nov, 1 Dec 2026)
+
+The owner can see every page as one of the students in their own classes
+(the Demo classes). `src/lib/server/impersonate.ts`: a signed `sr_view_as`
+cookie (HMAC with BETTER_AUTH_SECRET, 12 hours) names the student;
+`currentUser()` in `src/lib/server/api.ts` returns that student only when the
+real session (`realUser()`) is an admin, so every page and API route answers
+as them, and `window.__srViewAs` makes `signedInUser()` agree on the client.
+**Only students enrolled in the owner's own classes** (1 Dec: it first took
+any student account; viewing as one acts as them, writes included, so a real
+student of another teacher must never be reachable). Badge celebrations seen
+while viewing are not marked seen.
+
+Ways in: the navbar's **Student view** link (owner only, `ownerSees`), which
+opens `/student-view` (`src/pages/student-view.ts`: the first student of the
+first class with any, or `?student=<id>`); the eye beside a student on
+/teach. While on, `ViewAsBanner.svelte` under the navbar switches student or
+exits to /teach. `/api/admin/view-as` (GET list, POST set or clear) is 404 for
+anyone else. Check: `scripts/check-student-view.ts` (its header has the dev
+server line; it writes nothing).

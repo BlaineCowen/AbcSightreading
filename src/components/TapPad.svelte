@@ -10,6 +10,17 @@
    (the page listens; the pad only draws it).
    */
   export let onTap: (t: number) => void;
+  /** The press let go (pointerup), for holding long notes; the page hears the spacebar's own keyup. */
+  export let onRelease: ((t: number) => void) | null = null;
+  /** "small": a slim key for players who mostly use the spacebar (Tap the rhythm's Tap pad choice). */
+  export let size: "big" | "small" = "big";
+  /**
+   * "low": nothing under it (Tap the rhythm has no playback bar or Grade
+   * strip), so it sits near the foot of the screen, a little smaller and
+   * shorter on short screens (Blaine, 19 November 2026: "too big and too
+   * high on some screens").
+   */
+  export let low = false;
 
   import { onDestroy } from "svelte";
 
@@ -27,6 +38,10 @@
     pressed = true;
     downAt = performance.now();
     ring++;
+  }
+  function up(e: PointerEvent) {
+    if (pressed) onRelease?.(e.timeStamp);
+    release();
   }
   function release() {
     if (!pressed) return;
@@ -52,19 +67,19 @@
 
 <svelte:window on:keydown={keyDown} on:keyup={keyUp} on:blur={release} />
 
-<div class="tap-pad fixed z-50 no-print">
+<div class="tap-pad fixed z-50 no-print" class:small={size === "small"} class:low>
   <button
     class="pad bg-sr-peach text-sr-peach-ink font-extrabold select-none flex flex-col items-center justify-center leading-tight"
     class:pressed
     on:pointerdown={down}
-    on:pointerup={release}
-    on:pointercancel={release}
-    on:pointerleave={release}
+    on:pointerup={up}
+    on:pointercancel={up}
+    on:pointerleave={up}
     on:contextmenu|preventDefault
     aria-label="Tap"
   >
     {#key ring}<span class="ripple" aria-hidden="true"></span>{/key}
-    <span class="text-2xl">{pressed ? "Tapped!" : "Tap"}</span><span class="keys text-xs font-bold opacity-70">or Space</span>
+    <span class={size === "small" ? "text-lg" : "text-2xl"}>{pressed ? "Tapped!" : "Tap"}</span><span class="keys text-xs font-bold opacity-70">or Space</span>
   </button>
 </div>
 
@@ -95,6 +110,16 @@
     -webkit-tap-highlight-color: transparent;
     -webkit-user-select: none;
   }
+  .tap-pad.small { width: min(16rem, calc(100vw - 2rem)); bottom: calc(var(--bottom-bar-h, 96px) + 1.5rem); }
+  .tap-pad.small .pad { height: 3.2rem; border-radius: 18px; }
+  .tap-pad.small .keys { display: none; }
+  .tap-pad.low { bottom: max(0.75rem, env(safe-area-inset-bottom)); width: min(24rem, calc(100vw - 2rem)); }
+  .tap-pad.low .pad { height: clamp(3rem, 9svh, 4.25rem); border-radius: 20px; }
+  .tap-pad.low.small { width: min(14rem, calc(100vw - 2rem)); }
+  .tap-pad.low.small .pad { height: clamp(2.5rem, 6svh, 3rem); border-radius: 16px; }
+  @media (max-height: 560px) { .tap-pad.low .keys { display: none; } }
+  /* A big screen not scaled up (a 4K smart board): half again as big, for a child's hand (Tap the rhythm's dock too). */
+  @media (min-width: 2400px) and (min-height: 1300px) { .tap-pad.low { zoom: 1.5; } }
   /* Pushed down into the key, edge closed, a touch darker and smaller. */
   .pad.pressed {
     transform: translateY(5px) scale(0.985);
