@@ -52,6 +52,13 @@ offered as "Mine" on the Unison page. The set is plain data
 `customSyllables` beside `syllableSystemId: "custom"`, and turned into a system
 by `customSyllableSystem`. An open Unison page asks for the set again when it comes back into view (`loadMySyllables(true)` on visibilitychange, 5 November 2026), so a set changed on `/account` in another tab reaches it and redraws an exercise in "Mine". Its first template must equal built-in Kodály figure
 for figure - `tests/unit/custom-syllables.test.ts` holds it to that.
+Say the beat number on the beat (`beatNumbers`, 3 December 2026, from a
+teacher's feedback asking for 1-and, 2-and): every note that starts on a
+beat takes the beat's number in place of its word's first part ("tu-u" on
+beat 3 is "3-u", "ta-(i)" is "1-(i)"); notes off the beat and rests keep the
+set's words. Done in `customSyllableSystem` (`onBeatNumber`), so the editor's
+preview, the Unison page and everything else that reads a set agree. A set
+saved without it reads as before.
 
 Educator accounts and students (`src/lib/server/students.ts`, rules in
 `src/lib/educator-policy.ts`, `roster.ts`, `join-code.ts`, `seats.ts`; tests in
