@@ -2,7 +2,11 @@ import { describe, expect, test } from "bun:test";
 import {
   checkCustomSyllables,
   customSyllableSystem,
+  counting,
+  countingTemplate,
   kodaly,
+  checkSyllablePrefs,
+  prefsSetFor,
   syllableTemplates,
 } from "../../src/resources/rhythm-syllables";
 import { syllablesForFigure } from "../../src/lib/generateUnison";
@@ -37,27 +41,50 @@ describe("custom syllables", () => {
     expect(by("eighthRestEighth")).toEqual(["rest", "ti"]);
   });
 
-  test("beat numbers: the number on the beat, the set's words off it (1-and, 2-and)", () => {
-    const set = { ...template("kodaly-ta-a"), eighths: ["ti", "and"] as [string, string], beatNumbers: true };
+  test("the Counting template reads every figure exactly as built-in Counting does", () => {
+    const checked = checkCustomSyllables(countingTemplate);
+    expect(checked.ok).toBe(true);
+    const mine = customSyllableSystem(checked.ok ? checked.value : countingTemplate);
+    for (const r of [...selectableRhythms, ...selectableCompoundRhythms]) {
+      expect(syllablesForFigure(r, mine)).toEqual(syllablesForFigure(r, counting));
+    }
+  });
+
+  test("a Counting set: the number on the beat, the teacher's words off it (1-and, 2-and)", () => {
+    const set = { ...countingTemplate, slots: ["1", "e", "and", "a"], holdCount: false, holdEach: "-e", restCount: false, rest: "(sh)" };
     const checked = checkCustomSyllables(set);
-    expect(checked.ok && checked.value.beatNumbers).toBe(true);
-    const mine = customSyllableSystem(set);
-    const by = (name: string) => syllablesForFigure([...selectableRhythms, ...selectableCompoundRhythms].find((r) => r.name === name)!, mine);
+    expect(checked.ok && checked.value.kind).toBe("counting");
+    const mine = customSyllableSystem(set as typeof countingTemplate);
+    const by = (name: string) => syllablesForFigure(selectableRhythms.find((r) => r.name === name)!, mine);
     expect(by("quarter")).toEqual(["1"]);
     expect(by("eighthEighth")).toEqual(["1", "and"]);
-    expect(by("fourSixteenths")).toEqual(["1", "ka", "ti", "ka"]);
-    // A held note keeps its tail; a named figure numbers only its note on the beat.
-    expect(by("half")).toEqual(["1-a"]);
-    expect(by("dotQuarterEighth")).toEqual(["1-i", "ti"]);
-    expect(by("eighthQuarterEighth")).toEqual(["1", "co", "pa"]);
-    // Rests are not said, so they keep the rest word.
-    expect(by("quarterRest")).toEqual(["rest"]);
-    expect(by("eighthRestEighth")).toEqual(["rest", "and"]);
-    // Off, or a set saved before the option, reads as before.
-    const off = customSyllableSystem(template("kodaly-ta-a"));
-    expect(syllablesForFigure(selectableRhythms.find((r) => r.name === "quarter")!, off)).toEqual(["ta"]);
-    const unchecked = checkCustomSyllables({ ...template("kodaly-ta-a"), beatNumbers: false });
-    expect(unchecked.ok && "beatNumbers" in unchecked.value).toBe(false);
+    expect(by("fourSixteenths")).toEqual(["1", "e", "and", "a"]);
+    expect(by("half")).toEqual(["1-e"]);
+    expect(by("dotHalf")).toEqual(["1-e-e"]);
+    // Figures are counted by position, never named whole.
+    expect(by("eighthQuarterEighth")).toEqual(["1", "and-e", "and"]);
+    expect(by("quarterRest")).toEqual(["(sh)"]);
+    expect(by("eighthRestEighth")).toEqual(["(sh)", "and"]);
+  });
+
+  test("a teacher keeps their own Syllables and Counting; a set saved the old way is their Syllables", () => {
+    const mine = template("kodaly-ta-a");
+    const count = { ...countingTemplate, slots: ["1", "e", "and", "a"] as [string, string, string, string] };
+    const old = checkSyllablePrefs(mine);
+    expect(old.ok && old.value).toEqual({ syllables: checkCustomSyllables(mine).ok ? (checkCustomSyllables(mine) as any).value : null });
+    const both = checkSyllablePrefs({ syllables: mine, counting: count });
+    expect(both.ok && !!both.value?.syllables && !!both.value?.counting).toBe(true);
+    // Each button reads its own set; "custom" (what Mine was) is the Syllables one.
+    expect(prefsSetFor({ syllables: mine, counting: count }, "kodaly")?.beat).toBe("ta");
+    expect(prefsSetFor({ syllables: mine, counting: count }, "custom")?.beat).toBe("ta");
+    expect(prefsSetFor({ syllables: mine, counting: count }, "counting")?.kind).toBe("counting");
+    expect(prefsSetFor({ counting: count }, "kodaly")).toBe(null);
+    expect(prefsSetFor(mine, "counting")).toBe(null);
+    // A set in the wrong slot is refused; nothing at all is null.
+    expect(checkSyllablePrefs({ syllables: count }).ok).toBe(false);
+    expect(checkSyllablePrefs({ counting: mine }).ok).toBe(false);
+    const none = checkSyllablePrefs({});
+    expect(none.ok && none.value).toBe(null);
   });
 
   test("every template passes its own checks", () => {

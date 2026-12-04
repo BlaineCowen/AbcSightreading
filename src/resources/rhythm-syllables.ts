@@ -208,13 +208,19 @@ export type CustomSyllables = {
   /** The named figures, and any mixed ones the teacher has named too (absent: worked out note by note). */
   named: Record<NamedFigure, string[]> & Partial<Record<MixedFigure, string[]>>;
   /**
-   * Say the beat's number on the beat: 1-and 2-and with "and" as the eighth
-   * off the beat, 1-ka-di-mi in Takadimi. Every note that starts on a beat
-   * takes the number in place of its first word ("tu-u" becomes "1-u"); notes
-   * off the beat and rests keep the set's words (a teacher's email, 3 December
-   * 2026). Absent: the set's words everywhere.
+   * "counting": a teacher's own Counting (the account page's Counting tab,
+   * 3 December 2026, from a teacher asking for 1-and, 2-and). Every note on a
+   * beat says the beat's number, so `beat`, `holdStart` and the first of
+   * `slots`, `eighths` and `compoundSlots` are not used; the words off the
+   * beat are the teacher's ("e & a"), figures are never named whole, and held
+   * notes and rests can be counted the way built-in Counting does. Absent:
+   * a Kodály-shaped set, as before.
    */
-  beatNumbers?: boolean;
+  kind?: "counting";
+  /** Counting only: a held note's further beats as "_(2)", Counting's way (else `holdEach` per beat). */
+  holdCount?: boolean;
+  /** Counting only: a rest as "(1)", counted silently (else `rest`). */
+  restCount?: boolean;
 };
 
 export const MAX_SYLLABLE_LENGTH = 12;
@@ -313,6 +319,14 @@ export function checkCustomSyllables(value: unknown): Checked<CustomSyllables> {
       out.compoundSlots = compound as CustomSyllables["compoundSlots"];
     }
   }
+  // A Counting set names no figure whole: every figure is counted by position.
+  if (v.kind === "counting") {
+    out.kind = "counting";
+    if (v.holdCount === true) out.holdCount = true;
+    if (v.restCount === true) out.restCount = true;
+    out.named = {} as CustomSyllables["named"];
+    return { ok: true, value: out as CustomSyllables };
+  }
   const named = {} as CustomSyllables["named"];
   for (const [figure, count] of Object.entries(NAMED_FIGURES) as [NamedFigure, number][]) {
     const list = v.named?.[figure];
@@ -344,42 +358,105 @@ export function checkCustomSyllables(value: unknown): Checked<CustomSyllables> {
     }
   }
   out.named = named;
-  if (v.beatNumbers === true) out.beatNumbers = true;
   return { ok: true, value: out as CustomSyllables };
 }
 
-/** On the beat, the beat's number in place of a word's first part: "tu-u" on beat 1 is "1-u". */
-function onBeatNumber(word: string, c: PositionContext): string {
-  if (c.offsetInMeasure % c.beatUnits !== 0) return word;
-  const cut = word.indexOf("-");
-  return String(c.beatNumber) + (cut > 0 ? word.slice(cut) : "");
+/**
+ * What a teacher keeps (3 December 2026: "Mine" became two tabs): their own
+ * Syllables (a Kodály-shaped set: Kodály, Takadimi, food words) and their own
+ * Counting, either or both. The Unison page's Kodály and Counting buttons each
+ * read the teacher's version when there is one. Stored in the same field as
+ * the one set before it, so a set saved the old way is their Syllables.
+ */
+export type SyllablePrefs = { syllables?: CustomSyllables; counting?: CustomSyllables };
+
+/** Saved or sent preferences, in either shape, checked. Empty is null. */
+export function checkSyllablePrefs(value: unknown): Checked<SyllablePrefs | null> {
+  if (value === null || value === undefined) return { ok: true, value: null };
+  if (typeof value !== "object") return { ok: false, error: "Expected your syllables." };
+  const v = value as Record<string, unknown>;
+  // The old shape: one set. A Counting one only ever existed on dev, for a day.
+  if ("slots" in v) {
+    const one = checkCustomSyllables(v);
+    if (!one.ok) return one;
+    return { ok: true, value: one.value.kind === "counting" ? { counting: one.value } : { syllables: one.value } };
+  }
+  const out: SyllablePrefs = {};
+  if (v.syllables != null) {
+    const c = checkCustomSyllables(v.syllables);
+    if (!c.ok) return c;
+    if (c.value.kind === "counting") return { ok: false, error: "Your Syllables set is a Counting set." };
+    out.syllables = c.value;
+  }
+  if (v.counting != null) {
+    const c = checkCustomSyllables(v.counting);
+    if (!c.ok) return c;
+    if (c.value.kind !== "counting") return { ok: false, error: "Your Counting set is not a Counting set." };
+    out.counting = c.value;
+  }
+  return { ok: true, value: out.syllables || out.counting ? out : null };
+}
+
+/**
+ * The teacher's set behind a system id: Counting's for "counting", their
+ * Syllables for "kodaly" and for "custom" (what "Mine" was, still in old
+ * links and saved settings).
+ */
+export function prefsSetFor(prefs: unknown, id: unknown): CustomSyllables | null {
+  const checked = checkSyllablePrefs(prefs);
+  if (!checked.ok || !checked.value) return null;
+  return (id === "counting" ? checked.value.counting : checked.value.syllables) ?? null;
 }
 
 /** A set as a working system, for the resolver. */
 export function customSyllableSystem(c: CustomSyllables): SyllableSystem {
-  const n = c.beatNumbers === true;
-  const num = (word: string): PositionSyllable => (n ? (ctx) => onBeatNumber(word, ctx) : word);
-  const named = Object.fromEntries(
-    Object.entries(c.named).map(([figure, words]) => [figure, (words as string[]).map(num)])
-  ) as Record<string, Syllable[]>;
-  const sixteenths = c.slots.map(num);
-  const eighths = c.eighths?.map(num);
-  const hint = n
-    ? `1, ${["1", c.eighths?.[1] ?? c.slots[2]].join("-")}, ${["1", ...c.slots.slice(1)].join("-")}`
-    : `${c.beat}, ${(c.eighths ?? [c.slots[0], c.slots[2]]).join("-")}, ${c.slots.join("-")}`;
+  if (c.kind === "counting") return customCountingSystem(c);
   return {
     id: CUSTOM_SYLLABLE_ID,
     label: "Mine",
-    hint,
-    byName: named,
-    slots: sixteenths,
-    ...(eighths ? { eighths } : {}),
-    ...(c.compoundSlots ? { compoundSlots: c.compoundSlots.map(num) } : {}),
-    beat: num(c.beat),
-    sustain: (ctx) => (n ? onBeatNumber(c.holdStart, ctx) : c.holdStart) + c.holdEach.repeat(ctx.crossedBeats.length),
+    hint: `${c.beat}, ${(c.eighths ?? [c.slots[0], c.slots[2]]).join("-")}, ${c.slots.join("-")}`,
+    byName: { ...c.named } as Record<string, string[]>,
+    slots: [...c.slots],
+    ...(c.eighths ? { eighths: [...c.eighths] } : {}),
+    ...(c.compoundSlots ? { compoundSlots: [...c.compoundSlots] } : {}),
+    beat: c.beat,
+    sustain: (ctx) => c.holdStart + c.holdEach.repeat(ctx.crossedBeats.length),
     rest: c.rest,
   };
 }
+
+/** A teacher's own Counting: built-in Counting's numbers, with their words off the beat. */
+function customCountingSystem(c: CustomSyllables): SyllableSystem {
+  const number = (ctx: PositionContext) => String(ctx.beatNumber);
+  const held = (ctx: SyllableContext) => (c.holdCount ? heldBeats(ctx) : c.holdEach.repeat(ctx.crossedBeats.length));
+  const off = c.eighths?.[1] ?? c.slots[2];
+  return {
+    id: CUSTOM_SYLLABLE_ID,
+    label: "Mine",
+    hint: `1 ${off} 2 ${c.slots[1]} ${c.slots[2]} ${c.slots[3]}`,
+    byName: {},
+    slots: [number, c.slots[1], c.slots[2], c.slots[3]],
+    ...(c.eighths ? { eighths: [number, c.eighths[1]] } : {}),
+    ...(c.compoundSlots ? { compoundSlots: [number, ...c.compoundSlots.slice(1)] } : {}),
+    beat: number,
+    sustain: (ctx) => ctx.startLabel + held(ctx),
+    rest: (ctx) => (c.restCount ? `(${ctx.startLabel})` + heldBeats(ctx) : c.rest),
+  };
+}
+
+/** Built-in Counting as a set to edit from: the Counting tab's starting point. */
+export const countingTemplate: CustomSyllables = {
+  kind: "counting",
+  beat: "1",
+  slots: ["1", "e", "&", "a"],
+  compoundSlots: ["1", "ta", "la", "ta", "li", "ta"],
+  holdStart: "1",
+  holdEach: "",
+  holdCount: true,
+  rest: "rest",
+  restCount: true,
+  named: {} as CustomSyllables["named"],
+};
 
 /**
  * Places to start from. The first is exactly what the app writes as Kodály -

@@ -17,13 +17,12 @@ import { generateRandomRhythm } from "./rhythm-generation";
 import { beatsFirstBar } from "./first-bar";
 import { beatUnitOf, resolveMeter } from "./meter";
 import {
-  CUSTOM_SYLLABLE_ID,
-  checkCustomSyllables,
   counting,
   customSyllableSystem,
   defaultSyllableSystem,
   isSyllableSystemId,
   resolveSyllable,
+  prefsSetFor,
   syllableSystems,
   type PositionContext,
   type SyllableContext,
@@ -1951,15 +1950,13 @@ export function syllablesForFigure(rhythm: Rhythm, system: SyllableSystem): stri
  * of thing that takes an hour to spot.
  */
 function resolveSyllableSystem(id: unknown, custom?: unknown): SyllableSystem {
+  // A teacher's own sets travel with the request as data (one set the old
+  // way, or their Syllables and Counting). Checked again here: they came from
+  // the page, and a bad one falls back to the built-in system.
+  const own = prefsSetFor(custom, id);
+  if (own) return customSyllableSystem(own);
   if (isSyllableSystemId(id)) return syllableSystems[id];
-  // A teacher's own set travels with the request as data. Checked again here:
-  // it came from the page, and a bad one falls back like an unknown id.
-  if (id === CUSTOM_SYLLABLE_ID) {
-    const checked = checkCustomSyllables(custom);
-    if (checked.ok) return customSyllableSystem(checked.value);
-  }
-  if (id !== undefined && id !== null) {
-  }
+  // "custom" was "Mine": with no set to read, it is Kodály.
   return defaultSyllableSystem;
 }
 
