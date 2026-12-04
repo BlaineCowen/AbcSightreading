@@ -107,7 +107,7 @@ export function generateRandomRhythm(
   // sequence of draws, and so its output, cannot move.
   const meter = resolveMeter(timeSig);
   if (meter.kind === "compound") {
-    return generateCompoundRhythm(meter, measures, availableRhythms, selectedCadences, allowTiesAcrossBarline);
+    return generateCompoundRhythm(meter, measures, availableRhythms, selectedCadences, allowTiesAcrossBarline, options.weightBias);
   }
 
   // The vocabularies never mix: simple meter never writes a compound figure.

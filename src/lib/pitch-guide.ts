@@ -1,9 +1,10 @@
 import { stepsBetween, type Outcome } from "./grade";
 import type { Head } from "./grade-feedback";
+import { BELL_UNIT, bellSvg } from "./bell";
 
 /**
  * Pip, the pitch guide (Grade's Note by note): while a note is waited on, a
- * ball with a face rides up and down the staff at the pitch being sung, at
+ * handbell with a face (bell.ts) rides up and down the staff at the pitch being sung, at
  * the note on the cursor, so the singer sees where they are against where the
  * note is. Its colour is how close (peach far off, butter within a semitone,
  * mint in tune), a tag above it says which way and how many cents, a dashed
@@ -69,11 +70,9 @@ export class PitchGuide {
   private ghostTag = this.tag(this.ghost);
   private elastic = make("line", { stroke: "#56637f", "stroke-width": 1.1, "stroke-dasharray": "3 3.5", "stroke-linecap": "round" }, this.g);
   private pip = make("g", {}, this.g);
-  private body = make("circle", { stroke: INK, "stroke-width": 1.3 }, this.pip);
-  private open = make("g", {}, this.pip);
-  private happy = make("g", {}, this.pip);
-  private mouth = make("path", { fill: "none", stroke: INK, "stroke-width": 1.2, "stroke-linecap": "round" }, this.pip);
-  private pupils: SVGCircleElement[] = [];
+  /** The bell (bell.ts), redrawn only when its zone or the way it looks changes. */
+  private bell = make("g", {}, this.pip);
+  private bellKey = "";
   private hint = this.tag(this.g);
   private bits = make("g", {}, this.g);
   private cheer = make("text", { "text-anchor": "middle", "font-family": "Fredoka, Nunito, system-ui, sans-serif", "font-weight": 600, fill: "#1d7a56", display: "none" }, this.g);
@@ -163,21 +162,8 @@ export class PitchGuide {
   private attach(s: Spot) {
     if (this.g.parentNode !== s.svg) s.svg.appendChild(this.g);
     const sp = this.space();
-    // The face, sized to the staff.
-    this.open.replaceChildren();
-    this.happy.replaceChildren();
-    this.pupils = [];
-    const R = sp * PIP_R, line = sp * 0.16;
-    for (const ex of [-0.34, 0.34]) {
-      make("circle", { cx: ex * R, cy: -0.14 * R, r: 0.25 * R, fill: "#fff" }, this.open);
-      this.pupils.push(make("circle", { cx: ex * R, cy: -0.14 * R, r: 0.12 * R, fill: INK }, this.open));
-      // Happy: eyes shut in an arch, and rosy cheeks.
-      make("path", { d: `M ${(ex - 0.17) * R} ${-0.06 * R} Q ${ex * R} ${-0.4 * R} ${(ex + 0.17) * R} ${-0.06 * R}`, fill: "none", stroke: INK, "stroke-width": line, "stroke-linecap": "round" }, this.happy);
-      make("circle", { cx: ex * 1.75 * R, cy: 0.22 * R, r: 0.15 * R, fill: "rgba(255,138,102,.6)" }, this.happy);
-    }
-    this.body.setAttribute("r", String(R));
-    this.body.setAttribute("stroke-width", String(line));
-    this.mouth.setAttribute("stroke-width", String(line));
+    // The bell, sized to the staff: the old ball's radius from the middle to the rim.
+    this.bell.setAttribute("transform", `scale(${((sp * PIP_R) / BELL_UNIT).toFixed(4)})`);
     this.ring.setAttribute("r", String(sp * RING_R));
     this.ring.setAttribute("stroke-width", String(sp * 0.18));
     this.arc.setAttribute("r", String(sp * RING_R));
@@ -313,7 +299,7 @@ export class PitchGuide {
     }
     for (let i = used; i < TRAIL_POOL; i++) this.trail[i].setAttribute("display", "none");
 
-    // The ball.
+    // The bell.
     const show = this.alpha > 0.02 && this.y !== null;
     this.pip.setAttribute("display", show ? "inline" : "none");
     this.elastic.setAttribute("display", "none");
@@ -324,18 +310,12 @@ export class PitchGuide {
       const stretch = this.o.reduceMotion ? 0 : Math.min(0.28, Math.abs(this.vy) / (sp * 110));
       this.pip.setAttribute("transform", `translate(${this.x.toFixed(2)} ${y.toFixed(2)}) scale(${(1 - stretch * 0.5).toFixed(3)} ${(1 + stretch).toFixed(3)})`);
       this.pip.setAttribute("opacity", this.alpha.toFixed(2));
-      this.body.setAttribute("fill", FILL[zz]);
-      const inTune = zz === "in";
-      this.open.setAttribute("display", inTune ? "none" : "inline");
-      this.happy.setAttribute("display", inTune ? "inline" : "none");
-      const r = sp * PIP_R;
-      const look = Math.sign(head.y - y) * sp * PIP_R * 0.12;
-      for (const p of this.pupils) p.setAttribute("transform", `translate(0 ${look.toFixed(2)})`);
-      this.mouth.setAttribute("d", inTune
-        ? `M ${-0.3 * r} ${0.22 * r} Q 0 ${0.55 * r} ${0.3 * r} ${0.22 * r}`
-        : zz === "near"
-          ? `M ${-0.1 * r} ${0.38 * r} a ${0.1 * r} ${0.1 * r} 0 1 0 ${0.2 * r} 0 a ${0.1 * r} ${0.1 * r} 0 1 0 ${-0.2 * r} 0`
-          : `M ${-0.25 * r} ${0.42 * r} Q 0 ${0.3 * r} ${0.25 * r} ${0.42 * r}`);
+      const look = Math.sign(head.y - y);
+      const key = `${zz}${look}`;
+      if (key !== this.bellKey) {
+        this.bellKey = key;
+        this.bell.innerHTML = bellSvg(zz, look);
+      }
 
       if (!this.credited) {
         // Which way, and how far: cents within a semitone; past that only the

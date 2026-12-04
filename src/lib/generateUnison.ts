@@ -1,4 +1,5 @@
 import { keySignatures as sharedKeySignatures } from "../resources/key-signatures";
+import { cleanProportionParams } from "./line-proportions";
 import { chords } from "../resources/chords";
 import { writeProgressionLine } from "./unison-progressions";
 import type { Chord } from "../types/ChordSet";
@@ -486,7 +487,32 @@ function generateChordProgression(
    * note: a NYSSMA level's line ends on do, as the sight-reading examples do.
    * Otherwise do, mi or so, whichever are selected (isHome).
    */
-  endOnDo = false
+  endOnDo = false,
+  /**
+   * How hard the line keeps to the middle of its range: 0 spreads it over the
+   * whole range (the default, RANGE_SPREAD below); above 0 a pitch's weight
+   * falls off as exp(-centerPull * (distance from the middle / half the
+   * range)^2), so the outer notes come up now and then and the line sits in
+   * the middle. TMEA (tmea-presets.ts TMEA_CENTER_PULL; Blaine, 4 December
+   * 2026: the lines sat at the top of the range too often).
+   */
+  centerPull = 0,
+  /**
+   * How likely each size of move is, by diatonic steps (index 0 a repeat, 1 a
+   * step, 2 a third...; the last entry covers anything larger), multiplied
+   * into both the note picked and the chord that offers it. Null leaves
+   * moves as the chords give them. TMEA (tmea-presets.ts TMEA_INTERVAL_WEIGHTS):
+   * the past Area melodies move by step about half the time and never leap
+   * past a sixth, where chord tones alone leapt a sixth or more 7 times an
+   * exercise.
+   */
+  intervalWeights: number[] | null = null,
+  /**
+   * The note before the last is a step from the closing do (re or ti) when
+   * the chords and range allow one: nine of the twelve past TMEA Area
+   * melodies close re-do or ti-do; drawn freely, under half of ours did.
+   */
+  endByStep = false
 ) {
   /**
    * Is this the altered note the chord carries, and one the reader asked for?
@@ -584,8 +610,8 @@ function generateChordProgression(
     // (unison-phrasing.ts). Max skip mode draws exactly what it always did.
     const weights = from.map(
       (n) =>
-        (shaping ? shapeOf(n, chord, bassNoteArray.length) : 1) /
-        (Math.pow(1 + uses(n), RANGE_SPREAD) * Math.pow(1 + degreeUses(n), DEGREE_SPREAD))
+        ((shaping ? shapeOf(n, chord, bassNoteArray.length) : 1) * centered(n) * moveWeight(n, prevBassNote)) /
+        (Math.pow(1 + uses(n), centerPull > 0 ? 1 : RANGE_SPREAD) * Math.pow(1 + degreeUses(n), DEGREE_SPREAD))
     );
     let r = Math.random() * weights.reduce((a, w) => a + w, 0);
     for (let k = 0; k < from.length; k++) {
@@ -616,6 +642,16 @@ function generateChordProgression(
    * held (87-100%), repeats did not rise, and nothing failed.
    */
   const RANGE_SPREAD = 2;
+  /** The middle of the range, and half its span, for `centerPull`. */
+  const rangePitches = bassRangeNoteList.map((n) => n.pitchValue);
+  const rangeMid = (Math.min(...rangePitches) + Math.max(...rangePitches)) / 2;
+  const rangeHalf = Math.max(1, (Math.max(...rangePitches) - Math.min(...rangePitches)) / 2);
+  /** `intervalWeights` for the move from `from` to `n`. */
+  const moveWeight = (n: Note, from: Note | undefined) =>
+    intervalWeights && from
+      ? intervalWeights[Math.min(Math.abs(n.pitchValue - from.pitchValue), intervalWeights.length - 1)]
+      : 1;
+  const centered = (n: Note) => (centerPull > 0 ? Math.exp(-centerPull * Math.pow((n.pitchValue - rangeMid) / rangeHalf, 2)) : 1);
   const DEGREE_SPREAD = 1;
   const CHORD_SPREAD = 0.5;
   const uses = (n: Note) => bassNoteArray.filter((b) => b.pitchValue === n.pitchValue).length;
@@ -646,6 +682,9 @@ function generateChordProgression(
    * and phrases stuck inside a 3rd both down (scripts/measure-nyssma-music.ts).
    */
   const SHAPED_HOME_MARGIN = 3;
+  /** Whether a closing note in range is one step from this one (re or ti to do), for `endByStep`. */
+  const stepsHome = (note: Note) =>
+    bassRangeNoteList.some((n) => isEnd(n) && Math.abs(n.pitchValue - note.pitchValue) === 1);
   /** How far a note is from the nearest home note in range, in scale steps. */
   const distanceHome = (note: Note) =>
     Math.min(
@@ -859,12 +898,18 @@ function generateChordProgression(
    * chord choice too: each chord is weighted by the best-shaped note it offers.
    */
   const shapeChords = (possibilities: { name: string; weight: number }[], i: number) => {
-    if (!shaping) return possibilities;
+    if (!shaping && !intervalWeights) return possibilities;
     return possibilities.map((p) => {
       const info = chords.find((c) => c.name === p.name);
       const offered = bassDegrees.filter((note) => usable(info, note) && reaches(note, info, i));
       if (offered.length === 0) return p;
-      return { ...p, weight: p.weight * Math.max(...offered.map((n) => shapeOf(n, info, i))) };
+      // With interval weights, a chord is as likely as the best move it offers.
+      return {
+        ...p,
+        weight:
+          p.weight *
+          Math.max(...offered.map((n) => (shaping ? shapeOf(n, info, i) : 1) * moveWeight(n, bassNoteArray[i - 1]))),
+      };
     });
   };
   /**
@@ -1161,6 +1206,14 @@ function generateChordProgression(
           break;
         }
 
+        // endByStep: a chord that offers re or ti, a step from the closing do.
+        if (endByStep) {
+          const stepping = nextChordPossibilities.filter((possibleNext) => {
+            const info = chords.find((c) => c.name === possibleNext.name);
+            return bassDegrees.some((note) => usable(info, note) && stepsHome(note) && reaches(note, info, i));
+          });
+          if (stepping.length > 0) nextChordPossibilities = stepping;
+        }
         let nextChordInner = getRandomByWeight(shapeChords(nextChordPossibilities, i), chords);
         if (nextChordInner !== null) {
           let nextChordName = nextChordInner.name;
@@ -1178,6 +1231,10 @@ function generateChordProgression(
           // with the final often a repeat of it.
           const leading = bassNoteToAdd.filter((n) => leadsHome(n, nextChord.chord));
           if (leading.length > 0) bassNoteToAdd = leading;
+          if (endByStep) {
+            const stepping = bassNoteToAdd.filter((n) => stepsHome(n) && leadsHome(n, nextChord.chord));
+            if (stepping.length > 0) bassNoteToAdd = stepping;
+          }
           if (bassNoteToAdd.length > 0) {
             bassNoteArray.push(
               pickBass(bassNoteToAdd, nextChord.chord)
@@ -2151,6 +2208,17 @@ export function withDynamics(
   };
 }
 
+/** The accidental the key signature puts on a note's letter: "^", "_", or "=" for none. */
+function keyAccidentalFor(key: string | undefined, noteKey: string): string {
+  const sig = keySignatures[key ?? "C"];
+  const letter = "CDEFGAB".indexOf(noteKey.replace(/[^A-Ga-g]/g, "").toUpperCase());
+  if (!sig || letter < 0) return "=";
+  const degree = (letter - (sig.rootOffset ?? 0) + 7) % 7;
+  if (sig.sharps?.includes(degree)) return "^";
+  if (sig.flats?.includes(degree)) return "_";
+  return "=";
+}
+
 function createConcatString(
   partsObject: PartsObject,
   params: {
@@ -2158,7 +2226,7 @@ function createConcatString(
     showSolfege: boolean;
     /** Which lyric the `w:` line carries. Movable do when unset. */
     lyricSystem?: LyricSystem;
-    /** The key, for the two systems that name pitches rather than degrees. */
+    /** The key: the lyric systems that name pitches, and restating the signature after an accidental. */
     key?: string;
     /** Movable do in a minor key: la-based (the default) or do-based. */
     minorSolfege?: MinorSolfege;
@@ -2205,17 +2273,28 @@ function createConcatString(
 
         const lastAppliedAccidental = activeAccidentals.get(noteKey);
 
-        if (currentAccidental) {
+        // A rest keeps the name of the note before it but prints as z, so it
+        // writes no accidental: counted, a rest after ^A left the next ^A in
+        // the bar bare, printed as A while the w: line sang fi (3 December 2026).
+        if (note.rhythm?.rest) {
+          // nothing: the bar's accidentals stand as they are
+        } else if (currentAccidental) {
           if (lastAppliedAccidental !== currentAccidental) {
             activeAccidentals.set(noteKey, currentAccidental);
             processedNoteName = note.name;
           } else {
             processedNoteName = noteKey;
           }
-        } else {
-          if (lastAppliedAccidental && lastAppliedAccidental !== "=") {
-            processedNoteName = "=" + noteKey;
-            activeAccidentals.set(noteKey, "=");
+        } else if (lastAppliedAccidental) {
+          // A plain note after an accidental on the same letter in this bar:
+          // the bar still carries that accidental, so write the key's own
+          // back. That is a natural only where the key leaves the letter
+          // alone: in E flat, B natural then B flat in one bar printed as two
+          // B naturals while the w: line sang si, so (3 December 2026).
+          const own = keyAccidentalFor(params.key, noteKey);
+          if (lastAppliedAccidental !== own) {
+            processedNoteName = own + noteKey;
+            activeAccidentals.set(noteKey, own);
           }
         }
 
@@ -2627,6 +2706,8 @@ const BORROWED_MINOR_TONIC: Chord = {
  * them again.
  */
 export function createNewSr(params: any) {
+  // The proportions arrive straight from /api/generate: finite and bounded, or dropped.
+  if (params && typeof params === "object") cleanProportionParams(params);
   const wantSharps = new Set<number>(
     Array.from(params?.selectedSharpDegrees ?? []).map((d: any) => (Number(d) - 1) % 12)
   );
@@ -3027,7 +3108,38 @@ function createNewSrOnce(params: any) {
           params.rhythms,
           selectedCadences,
           true, // <-- This is the new flag to disable the filter
-          params.allowTiesAcrossBarline === true
+          params.allowTiesAcrossBarline === true,
+          // restBias: whole, half and quarter rests turned down in a line (a
+          // course step's notes, 3 December 2026: a rest was one figure of two
+          // at band step 3 and a third of the music). Figures with a rest in
+          // them (eighth rest and eighth) are taught and stay. Only when
+          // asked, so no other draw moves.
+          // rhythmBias: any figure turned up or down by name (TMEA, 4 December
+          // 2026: eighth rest and eighth down, dotted figures up). restBias
+          // wins for the rests it covers.
+          // tieBias: with ties on, a note that would run over the barline (and
+          // be written tied) is that many times likelier; left to chance it
+          // came once in seven TMEA exercises.
+          typeof params.restBias === "number" || params.rhythmBias || typeof params.tieBias === "number"
+            ? {
+                // rhythmBias wins: the page works the course's restBias, a
+                // step's new figure and the reader's own choice into it
+                // (line-proportions.ts); restBias alone is the worksheets' and
+                // scripts' older form.
+                weightBias: {
+                  ...(typeof params.restBias === "number"
+                    ? Object.fromEntries((params.rhythms as Rhythm[]).filter((r) => r.rest === true).map((r) => [r.name, params.restBias]))
+                    : {}),
+                  ...((params.rhythmBias as Record<string, number> | undefined) ?? {}),
+                },
+                ...(typeof params.tieBias === "number" && params.allowTiesAcrossBarline === true
+                  ? {
+                      positionWeight: (r: Rhythm, pos: number) =>
+                        r.totalValue > timeSig.tsPerMeasure - pos ? (params.tieBias as number) : 1,
+                    }
+                  : {}),
+              }
+            : undefined
         );
       } catch (err) {
         if (err instanceof SettingsError) throw err;
@@ -3117,7 +3229,10 @@ function createNewSrOnce(params: any) {
         params.accidentalsFollowStep,
         { sharps: sharpScaleDegrees, flats: flatScaleDegrees },
         params.restHoldsLine === true,
-        params.endOnDo === true
+        params.endOnDo === true,
+        typeof params.centerPull === "number" ? params.centerPull : 0,
+        Array.isArray(params.intervalWeights) ? (params.intervalWeights as number[]) : null,
+        params.endByStep === true
       );
 
     // With exact skips listed, a line that sang none of them is drawn again

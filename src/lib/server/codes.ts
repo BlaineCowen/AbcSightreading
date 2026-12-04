@@ -138,3 +138,16 @@ export async function referralFor(cookieHeader: string | null | undefined) {
   });
 }
 
+
+/**
+ * What a code waiting in a link gives, for the sign-in page to name before the
+ * account exists (AuthForm's pitch): null when it does not exist or can no
+ * longer be used, so the page never promises what redeeming will refuse.
+ */
+export async function codeOffer(raw: unknown): Promise<{ code: string; plan: "pro" | "educator"; days: number } | null> {
+  const code = normalizeCode(raw);
+  if (!code) return null;
+  const row = await prisma.accessCode.findUnique({ where: { code }, select: { plan: true, days: true, maxUses: true, uses: true, expiresAt: true } });
+  if (!row || (row.expiresAt && row.expiresAt < new Date()) || (row.maxUses !== null && row.uses >= row.maxUses)) return null;
+  return { code, plan: row.plan === "educator" ? "educator" : "pro", days: row.days };
+}

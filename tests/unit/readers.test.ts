@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { READERS, readerById, readerForTmeaPart, readerForTrack, sectionAllowed, stepOnReader, tracksFor } from "../../src/lib/readers";
 import { TRACKS, trackById } from "../../src/lib/curriculum/tracks";
-import { tmeaVoiceLevels } from "../../src/lib/tmea-presets";
+import { tmeaChartRange, tmeaVoiceLevels, type TmeaPart } from "../../src/lib/tmea-presets";
 
 test("every reader has a usable clef and range, and ids are unique", () => {
   expect(new Set(READERS.map((r) => r.id)).size).toBe(READERS.length);
@@ -29,7 +29,8 @@ test("the four voice parts are TMEA's, with its Level I-II range and clef", () =
     const level = tmeaVoiceLevels.find((l) => l.level === 1 && l.part === part)!;
     expect(r.family).toBe("voice");
     expect(r.clef).toBe(level.clef);
-    expect(r.range).toEqual(level.range);
+    // The chart's range: the TMEA levels themselves write under its top (4 December 2026).
+    expect(r.range).toEqual(tmeaChartRange(1, part as TmeaPart));
   }
 });
 

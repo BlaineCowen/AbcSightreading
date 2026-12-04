@@ -263,11 +263,21 @@ const DECORATE = {
  */
 const PX_PER_UNIT = 9;
 
+/**
+ * Room around the ink, in staff-spaces. LilyPond's -dcrop box is the glyphs'
+ * outlines, and drawn at icon size the antialiased edge of the outermost
+ * stroke fell outside it: the last stem of a beamed group lost its right
+ * side, a whole or half note's head its left (Blaine, 4 December 2026).
+ */
+const PAD = 0.2;
+
 function emitSvg(frag, id, version) {
-  const viewBox = frag.viewBox
+  const [vx, vy, vw, vh] = frag.viewBox;
+  const padded = [vx - PAD, vy - PAD, vw + 2 * PAD, vh + 2 * PAD];
+  const viewBox = padded
     .map((n) => (Object.is(n, -0) ? 0 : n).toFixed(4))
     .join(" ");
-  const [, , w, h] = frag.viewBox;
+  const [, , w, h] = padded;
   const width = (w * PX_PER_UNIT).toFixed(1);
   const height = (h * PX_PER_UNIT).toFixed(1);
   return (

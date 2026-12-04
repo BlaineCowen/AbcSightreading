@@ -14,7 +14,23 @@ Auth endpoints live under `/api/auth/*`; pages are `/login` (also
 Sign-up (11 October 2026, `AuthForm.svelte`): Create account sits beside what
 it gives, the free month of Pro while it is on (`enabled()` passed in by
 login.astro) and the free plan otherwise; a code waiting in `next`
-(/account?code=X) is named on the form. A new account lands on `next` (home
+(/account?code=X) is named on the form, with what it gives when it can still
+be used (`codeOffer` in server/codes.ts, read by login.astro): a code's pitch
+(TPTCHOIR: "Educator free for 30 days") replaces the free month's, which
+promised the wrong plan beside it. The form was redone on 4 December 2026
+(Blaine: "modern best practices"), from the web.dev sign-up and sign-in
+patterns: on a phone the form comes before the pitch; every field has a
+stable id and name, the email is `autocomplete="username"`, and the eye
+toggles the type of one password input (it used to swap two, losing focus);
+field errors show only after a field is left or a submit attempt
+(`:user-invalid`, mirrored into `aria-invalid` and `aria-describedby` by the
+`validity` action), with the browser's bubble turned off so it never covers
+them; a near miss of a common mail domain offers the fix (gmial.com); Caps
+Lock is named; the tabs have arrow keys; Better Auth's refusals are reworded
+with the button that fixes them ("That email already has an account. Sign in
+instead"; `src/lib/auth-messages.ts`, tests `auth-messages.test.ts`). A dev
+server on a port other than 4321 gets "Invalid origin" from Better Auth
+(trustedOrigins), so check sign-in on 4321. A new account lands on `next` (home
 by default) and WelcomeNote says hello once (sessionStorage for email,
 `?welcome=1` for a new Google account via `newUserCallbackURL`) with the one
 step to the free month. The confirmation email names the month, and its link

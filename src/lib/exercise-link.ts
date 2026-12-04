@@ -136,7 +136,8 @@ export async function unpackExercise(
 
 const ACCIDENTALS = [null, "sharp", "flat", "natural", "double-sharp", "double-flat"] as const;
 const CHORAL_CLEFS = new Set<string>(Object.values(ClefType));
-const UNISON_CLEFS = new Set(["treble", "bass", "alto", "tenor"]);
+// treble-8: a tenor voice (readers.ts, TMEA Tenor); its links were refused until 3 December 2026.
+const UNISON_CLEFS = new Set(["treble", "treble-8", "bass", "alto", "tenor"]);
 
 /**
  * Choral: one render input per section, or `{r}` for a section that restates

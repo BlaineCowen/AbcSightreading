@@ -99,7 +99,7 @@
   import { revealScore } from "../lib/reveal-score";
   import { activePresetToRestore, rememberActivePreset, restoredSignature, type ActivePresetRecord } from "../lib/active-preset";
   import { stepOfKey, trackById, trackPresetKey, trackStepLabel } from "../lib/curriculum/tracks";
-  import { trackStepOptions } from "../lib/curriculum/options";
+  import { COURSE_REST_BIAS, trackStepOptions } from "../lib/curriculum/options";
   import { loadTrackPrefs, saveStepVersion, trackPrefs } from "../lib/track-prefs";
   import { linkedPresetId, openLinkedPreset } from "../lib/preset-link";
   import GradePanel from "./GradePanel.svelte";
@@ -148,8 +148,9 @@
     readShortSkipParams, eighthsFrom, capsFor, MAX_SKIP_RANGE,
   } from "../lib/short-note-skips";
   import { nyssmaById, nyssmaVoiceLevels, type NyssmaLevel } from "../lib/nyssma-presets";
-  import { TMEA_LEVELS, tmeaLevelOf, tmeaMeasures, tmeaPartLevel, tmeaSkips, type TmeaPart } from "../lib/tmea-presets";
-  import { ladderById, rangeForSpan, rangeForStep, stepHref, stepLabel, STEP_PARAM, type LadderStep } from "../lib/ladder";
+  import { TMEA_CENTER_PULL, TMEA_INTERVAL_WEIGHTS, TMEA_LEVELS, TMEA_RHYTHM_BIAS, TMEA_TIE_BIAS, tmeaLevelOf, tmeaMeasures, tmeaPartLevel, tmeaSkips, type TmeaPart } from "../lib/tmea-presets";
+  import { courseFocus, ladderFocus, rhythmFrequencyFrom, rhythmFrequencyFromParam, rhythmFrequencyParam, unisonProportions, type RhythmFrequency } from "../lib/line-proportions";
+  import { ladder, ladderById, rangeForSpan, rangeForStep, stepHref, stepLabel, STEP_PARAM, type LadderStep } from "../lib/ladder";
   import {
     drawFromPool, limitFrom, meterPoolClick, parseLimit, parsePool, parseSpan, placeSpan, presetSignature, poolFrom, sameKindPool, setupSnapshot, spanFrom, togglePoolMember,
     type RangeLimit, type Span,
@@ -626,6 +627,9 @@
     const inst = getParam("sound");
     if (isInstrumentProgram(inst)) options.instrumentProgram = Number(inst);
 
+    // How often each figure comes (the Rhythm tab's advanced option): "quarter:more,fourSixteenths:less".
+    if (urlParams.has("rhythmFreq")) options.rhythmFrequency = rhythmFrequencyFromParam(getParam("rhythmFreq"));
+
     if (urlParams.has("allowTiesAcrossBarline"))
       options.allowTiesAcrossBarline =
         getParam("allowTiesAcrossBarline") === "true";
@@ -809,6 +813,8 @@
         ? syllableButtonFor(options.syllableSystemId)
         : defaultSyllableSystem.id,
       allowTiesAcrossBarline: options.allowTiesAcrossBarline || false,
+      // Absent (every preset and link before 4 December 2026): Normal for every figure.
+      rhythmFrequency: rhythmFrequencyFrom(options.rhythmFrequency),
       cursorMode: isCursorMode(options.cursorMode) ? options.cursorMode : "beat",
       run: runOptionsFrom(options.run),
       // How it sounds. Undefined when not saved (older presets and options),
@@ -949,6 +955,7 @@
     showRhythmSyllables = next.showRhythmSyllables;
     syllableSystemId = next.syllableSystemId;
     allowTiesAcrossBarline = next.allowTiesAcrossBarline;
+    rhythmFrequency = next.rhythmFrequency;
     cursorMode = next.cursorMode;
     // Every preset saved before dynamics existed meant Off - not whatever the
     // page last held (a NYSSMA level's p, mf and f, say).
@@ -1067,6 +1074,7 @@
       return;
     }
     rhythmOnly = u.rhythmOnly;
+    rhythmFrequency = {};
     selectedRhythms = resolveSelectedRhythms(u.selectedRhythms, u.selectedTimeSignature);
     selectedTimeSignature = u.selectedTimeSignature;
     selectedTimeSignatures = new Set(u.meters ?? [u.selectedTimeSignature]);
@@ -1128,6 +1136,7 @@
     // (chooseMeter), then the level's rhythms replace the simple one.
     chooseMeter(level.meters[0]);
     selectedRhythms = resolveSelectedRhythms(level.rhythms, level.meters[0]);
+    rhythmFrequency = {};
     selectedTimeSignatures = new Set(level.meters);
     selectedKeys = new Set(level.keys);
     selectedKey = level.keys[0];
@@ -1191,13 +1200,15 @@
     rhythmOnly = false;
     chooseMeter(level.meters[0]);
     selectedRhythms = resolveSelectedRhythms(level.rhythms, level.meters[0]);
+    rhythmFrequency = {};
     if (level.compoundRhythms.length) rhythmMemory = { ...rhythmMemory, compound: [...level.compoundRhythms] };
     selectedTimeSignatures = new Set(level.meters);
     selectedKeys = new Set(level.keys);
     selectedKey = level.keys[0];
     measures = tmeaMeasures(level, level.meters[0]);
     handleBpmChange(level.bpm);
-    allowTiesAcrossBarline = false;
+    // Ties across the barline from Level III, as the chart allows.
+    allowTiesAcrossBarline = level.ties;
     selectedScaleDegrees = new Set([1, 2, 3, 4, 5, 6, 7]);
     selectedSharpDegrees = new Set(level.sharpDegrees);
     selectedFlatDegrees = new Set();
@@ -1314,6 +1325,7 @@
       showRhythmSyllables: false,
       syllableSystemId: defaultSyllableSystem.id,
       allowTiesAcrossBarline: false,
+      rhythmFrequency: {} as Record<string, RhythmFrequency>,
       cursorMode: "beat",
       dynamics: [] as DynamicMark[],
     };
@@ -1621,6 +1633,8 @@
   let syllableSystemId: string =
     initialState.syllableSystemId || defaultSyllableSystem.id;
   let allowTiesAcrossBarline = initialState.allowTiesAcrossBarline || false;
+  /** The Rhythm tab's "How often": Less or More per figure; absent is Normal (line-proportions.ts). */
+  let rhythmFrequency: Record<string, RhythmFrequency> = initialState.rhythmFrequency ?? {};
   /**
    * Chord progressions (unison-progressions.ts): the line is written over a
    * repeating progression - I IV V I and the like - with chord notes on the
@@ -1940,6 +1954,8 @@
       showRhythmSyllables,
       syllableSystemId,
       allowTiesAcrossBarline,
+      // Only when set, so every preset saved before it reads as unedited.
+      ...(Object.keys(rhythmFrequency).length ? { rhythmFrequency } : {}),
       cursorMode,
       dynamics: dynamicsSet,
       rhythmSoundId,
@@ -2011,6 +2027,7 @@
     params.set("rhythmSound", rhythmSoundId);
     params.set("sound", String(instrumentProgram));
     params.set("rhythms", selectedRhythms.map((r: Rhythm) => r.name).join(","));
+    if (Object.keys(rhythmFrequency).length) params.set("rhythmFreq", rhythmFrequencyParam(rhythmFrequency));
     params.set("timeSignature", [...selectedTimeSignatures].join(","));
     params.set("measures", measures.toString());
     params.set("maxSkip", maxSkip.toString());
@@ -3387,6 +3404,36 @@
     };
   }
 
+  /** The Rhythm tab's How often: "less", "more", or "" for Normal. */
+  function setRhythmFrequency(name: string, value: string) {
+    const next = { ...rhythmFrequency };
+    if (value === "less" || value === "more") next[name] = value;
+    else delete next[name];
+    rhythmFrequency = next;
+  }
+
+  /** What the exercise sends for its proportions (line-proportions.ts unisonProportions). */
+  function proportionsNow() {
+    const course = activeTrackKey ? stepOfKey(activeTrackKey) : null;
+    const source = activeTmea ? "tmea" : activeNyssmaId ? "nyssma" : activeStepId ? "ladder" : course ? "course" : "free";
+    const names = [...new Set([...selectedRhythms.map((r: Rhythm) => r.name), ...(rhythmMemory.simple ?? []), ...(rhythmMemory.compound ?? [])])];
+    return unisonProportions({
+      source,
+      selected: names,
+      rhythmOnly,
+      exactSkips: skips.exactOn,
+      restBias: course?.part === "notes" && !rhythmOnly ? COURSE_REST_BIAS : undefined,
+      focus:
+        source === "ladder"
+          ? ladderFocus(activeStepId, ladder)
+          : course && course.part === "notes"
+            ? courseFocus(course.track.steps, course.track.steps.indexOf(course.step))
+            : [],
+      frequency: rhythmFrequency,
+      tmeaRhythmBias: TMEA_RHYTHM_BIAS,
+    });
+  }
+
   function generationParams(drawnKey: string, drawnMeter: string, drawnRange: typeof selectedRange) {
     return {
       bpm,
@@ -3397,6 +3444,15 @@
       measures: activeTmea ? tmeaMeasures(activeTmea, drawnMeter) : measures,
       firstBarBeats: !!activeTmea,
       restHoldsLine: !!activeTmea,
+      // How often each figure and each size of move comes (line-proportions.ts):
+      // real sight-reading's proportions, a course step's rests turned down,
+      // a step's new figure kept, and the reader's own Less and More.
+      ...proportionsNow(),
+      // A TMEA level: a line that keeps to the middle of the range, ties now and then.
+      tieBias: activeTmea ? TMEA_TIE_BIAS : undefined,
+      centerPull: activeTmea ? TMEA_CENTER_PULL : undefined,
+      ...(activeTmea ? { intervalWeights: TMEA_INTERVAL_WEIGHTS } : {}),
+      endByStep: !!activeTmea,
       // A NYSSMA or TMEA level ends on do, with or without a progression (generateUnison endOnDo).
       endOnDo: !!activeNyssmaId || !!activeTmea,
       // A number in Max skip mode's form or the custom list - the generator takes either (skip-policy.ts).
@@ -5157,7 +5213,7 @@
     notes: JSON.stringify([[...selectedScaleDegrees].sort(), [...selectedSharpDegrees].sort(), [...selectedFlatDegrees].sort(),
       [...minorScaleDegrees].sort(), [...minorSharpDegrees].sort(), [...minorFlatDegrees].sort(), minorSolfege,
       maxSkip, skips, eighthPairsOnePitch, accidentalsFollowStep, settledRange]),
-    rhythm: JSON.stringify([selectedRhythms.map((r: Rhythm) => r.name).sort(), allowTiesAcrossBarline, showRhythmSyllables, syllableSystemId]),
+    rhythm: JSON.stringify([selectedRhythms.map((r: Rhythm) => r.name).sort(), allowTiesAcrossBarline, showRhythmSyllables, syllableSystemId, rhythmFrequency]),
     more: selectedClef,
   };
   let presetPillSigs: Record<string, string> | null = null;
@@ -6633,6 +6689,53 @@
             </div>
             {/each}
 
+            <!-- How often each selected figure comes (line-proportions.ts).
+                 Normal is real sight-reading's proportions on a sung line:
+                 quarters most, sixteenths now and then. Native radios in a
+                 fieldset per figure: three exclusive choices, one Tab stop
+                 each, arrows move between them. -->
+            {#if selectedRhythms.length > 1}
+              <details class="pt-1" data-fix="rhythm-frequency" open={Object.keys(rhythmFrequency).length > 0}>
+                <summary class="sr-label cursor-pointer">How often (advanced)</summary>
+                <p class="text-xs text-sr-faint mt-2">
+                  {rhythmOnly
+                    ? 'Every rhythm comes about as often as the others. Turn one up or down.'
+                    : 'Normal follows real sight-reading: quarter notes most, sixteenths now and then. Turn a rhythm up or down.'}
+                </p>
+                <div class="mt-2 space-y-2">
+                  {#each selectedRhythms as rhythm (rhythm.name)}
+                    <fieldset class="flex flex-wrap items-center gap-2 border-0 p-0 m-0">
+                      <legend class="sr-only">{rhythmLabel(rhythm.name)}</legend>
+                      <span class="sr-tok-sq px-2 py-1 h-12 w-28 flex items-center justify-center pointer-events-none" aria-hidden="true">
+                        {#await rhythmSvgs[rhythm.name]}
+                          <span class="text-xs">…</span>
+                        {:then svg}
+                          <span class="rhythm-icon w-full h-full flex items-center justify-center">{@html svg.default}</span>
+                        {:catch}
+                          <span class="text-xs">{rhythm.name}</span>
+                        {/await}
+                      </span>
+                      {#each [["less", "Less"], ["", "Normal"], ["more", "More"]] as [value, label]}
+                        <label class="sr-tok freq-choice {(rhythmFrequency[rhythm.name] ?? '') === value ? 'sr-on' : ''}">
+                          <input
+                            type="radio"
+                            class="sr-only"
+                            name="freq-{rhythm.name}"
+                            value={value}
+                            checked={(rhythmFrequency[rhythm.name] ?? "") === value}
+                            on:change={() => setRhythmFrequency(rhythm.name, value)}
+                          />{label}
+                        </label>
+                      {/each}
+                    </fieldset>
+                  {/each}
+                </div>
+                {#if Object.keys(rhythmFrequency).length}
+                  <button type="button" class="sr-link text-xs mt-2" on:click={() => (rhythmFrequency = {})}>All back to Normal</button>
+                {/if}
+              </details>
+            {/if}
+
             <!-- Applies in both modes: without it, a selection that cannot
                  tile the measure (half notes alone in 3/4) has no valid
                  output at all. -->
@@ -7436,5 +7539,10 @@
     border-radius: 999px;
     background: var(--sr-peach-ink);
     color: var(--sr-peach);
+  }
+  /* The radio is visually hidden; its pill shows the keyboard focus. */
+  .freq-choice:has(input:focus-visible) {
+    outline: 2px solid var(--sr-action);
+    outline-offset: 2px;
   }
 </style>

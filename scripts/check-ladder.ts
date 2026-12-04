@@ -13,6 +13,7 @@
  */
 import { generateChoralExercise } from "../src/lib/generateChoral";
 import { createNewSr } from "../src/lib/generateUnison";
+import { ladderFocus, unisonProportions } from "../src/lib/line-proportions";
 import { ladder, rangeForStep, rangeForSpan } from "../src/lib/ladder";
 import { chords as fullChordSet } from "../src/resources/chords";
 import { rhythms as allRhythms } from "../src/resources/rhythms";
@@ -84,6 +85,11 @@ for (const step of steps) {
             key, showSolfege: !u.rhythmOnly, lyricSystem: "movable", progressions: u.progressions ?? true,
             rhythmOnly: u.rhythmOnly, showRhythmSyllables: true, syllableSystemId: "kodaly",
             allowTiesAcrossBarline: false, moveOnEighthNotes: u.moveEighthNotes, accidentalsFollowStep: true,
+            // As the page sends a ladder step (line-proportions.ts).
+            ...unisonProportions({
+              source: "ladder", selected: u.selectedRhythms, rhythmOnly: u.rhythmOnly, exactSkips: false,
+              focus: ladderFocus(step.id, ladder),
+            }),
             partsObject: { numofParts: 1, parts: { Unison: { order: 0, smallName: "U" } } },
           } as any);
           if (u.rhythmOnly) return;

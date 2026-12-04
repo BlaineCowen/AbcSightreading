@@ -2,6 +2,7 @@ import { degreeMidi, type Challenge } from "./exercise";
 import type { ChallengeView } from "./run";
 import { ABC_PATH, ABC_BOX } from "../brand-mark";
 import { GLYPHS, GLYPH_SPACE } from "./glyphs";
+import { drawBell } from "../bell";
 
 /**
  * The challenge's picture (/challenge): one 720 x 1280 canvas, the shape of
@@ -519,36 +520,12 @@ export class ChallengeScene {
 }
 
 
-/** Pip: a ball with a face, coloured by how close; it looks toward the note (`look` -1 up, 1 down). */
+/** Pip, the bell (bell.ts), coloured by how close; it looks toward the note (`look` -1 up, 1 down). */
 export function drawPip(ctx: CanvasRenderingContext2D, x: number, y: number, R: number, zone: Zone, look: number, alpha: number, stretch: number) {
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.translate(x, y);
   ctx.scale(1 - stretch * 0.5, 1 + stretch);
-  if (zone === "in") { ctx.shadowColor = "rgba(47,179,131,.55)"; ctx.shadowBlur = R * 0.9; }
-  ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2);
-  ctx.fillStyle = FILL[zone]; ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.lineWidth = Math.max(2, R * 0.12); ctx.strokeStyle = C.ink; ctx.stroke();
-  ctx.lineCap = "round";
-  if (zone === "in") {
-    ctx.lineWidth = Math.max(2, R * 0.12);
-    for (const ex of [-0.34, 0.34]) {
-      ctx.beginPath(); ctx.moveTo((ex - 0.17) * R, -0.06 * R); ctx.quadraticCurveTo(ex * R, -0.4 * R, (ex + 0.17) * R, -0.06 * R); ctx.stroke();
-    }
-    ctx.fillStyle = "rgba(255,138,102,.6)";
-    for (const ex of [-0.6, 0.6]) { ctx.beginPath(); ctx.arc(ex * R, 0.22 * R, 0.15 * R, 0, Math.PI * 2); ctx.fill(); }
-    ctx.beginPath(); ctx.moveTo(-0.3 * R, 0.22 * R); ctx.quadraticCurveTo(0, 0.55 * R, 0.3 * R, 0.22 * R); ctx.stroke();
-  } else {
-    for (const ex of [-0.34, 0.34]) {
-      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(ex * R, -0.14 * R, 0.25 * R, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(ex * R, -0.14 * R + look * R * 0.12, 0.12 * R, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.lineWidth = Math.max(2, R * 0.1);
-    ctx.beginPath();
-    if (zone === "near") ctx.arc(0, 0.38 * R, 0.1 * R, 0, Math.PI * 2);
-    else { ctx.moveTo(-0.25 * R, 0.42 * R); ctx.quadraticCurveTo(0, 0.3 * R, 0.25 * R, 0.42 * R); }
-    ctx.stroke();
-  }
+  drawBell(ctx, R, zone, look);
   ctx.restore();
 }

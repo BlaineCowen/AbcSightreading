@@ -13,6 +13,8 @@ import { selectableRhythmsFor } from "../src/lib/selectable-rhythms";
 import { meterKindOf } from "../src/lib/meter";
 import { TRACKS } from "../src/lib/curriculum/tracks";
 import { placeRange } from "../src/lib/curriculum/range";
+import { COURSE_REST_BIAS } from "../src/lib/curriculum/options";
+import { courseFocus, unisonProportions } from "../src/lib/line-proportions";
 import type { Track, TrackPart } from "../src/lib/curriculum/types";
 
 const RUNS = Number(process.env.RUNS ?? 20);
@@ -35,6 +37,12 @@ function generate(track: Track, part: TrackPart) {
       key, showSolfege: !part.rhythmOnly, lyricSystem: "movable", rhythmOnly: part.rhythmOnly,
       showRhythmSyllables: part.rhythmOnly, syllableSystemId: "counting",
       moveOnEighthNotes: true, accidentalsFollowStep: true, allowTiesAcrossBarline: part.ties, progressions: part.progressions ?? true,
+      // As the page does for a step's notes (curriculum/options.ts).
+      ...unisonProportions({
+        source: "course", selected: part.rhythms, rhythmOnly: part.rhythmOnly, exactSkips: false,
+        restBias: part.rhythmOnly ? undefined : COURSE_REST_BIAS,
+        focus: part.rhythmOnly ? [] : courseFocus(track.steps, track.steps.indexOf(track.steps.find((s) => s.notes === part)!)),
+      }),
       partsObject: { numofParts: 1, parts: { Unison: { order: 0, smallName: "U" } } },
     });
     return { out, range, key, meter };

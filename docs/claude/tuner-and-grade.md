@@ -138,9 +138,17 @@ subdivided when it does; it kept a click of its own, on every beat, until
   moving on in time and counting pitch sung ahead toward the next note -
   and a singer following the cursor in time had short notes marked missed
   and attempts counted against the wrong notes (Blaine's saved run).
+  **Pip is a handbell** since 3 December 2026 (Blaine disliked the smiley
+  ball; the bell was his pick from Gemini 4 Neon's six options). One drawing
+  in `src/lib/bell.ts` serves all three places: `bellSvg` for PipFace.svelte
+  and pitch-guide.ts (redrawn only when its zone or the way it looks
+  changes), `drawBell` for the /challenge canvas. Far off it tips over in
+  peach and frowns, near it nearly stands in butter with an "o", in tune it
+  stands straight in mint with a gold clapper and two ringing waves. The
+  ball's radius became the bell's (rim to middle), so nothing around it moved.
   **Pip, the pitch guide** (14 October 2026; `src/lib/pitch-guide.ts`, on by
   default, Pitch guide On/Off in the setup, `gradeGuide` in the tuner
-  store): while a note is waited on, a ball with a face rides the staff at
+  store): while a note is waited on, Pip rides the staff at
   the pitch being sung (folded into the note's octave, placed by staff steps
   from the notehead like grade-feedback), on a spring each frame from the
   runner's 50 ms ticks. Peach far off, butter within a semitone, mint in

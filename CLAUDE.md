@@ -219,3 +219,13 @@ make assignments on localhost unless that is the task, and never point
   `.env`, not `.env.local`).
 - If the diff adds a pop-up, check Esc closes it and focus returns to the
   button that opened it (`use:modal`).
+- If the diff touches `src/lib/line-proportions.ts` or the rhythm writers'
+  weights, run `scripts/check-proportions.ts` (a ladder or course step's new
+  figure must not be crowded out) and `check-ladder.ts`.
+- If the diff puts an expression in Svelte markup, open the page: a
+  TypeScript cast there (`value as T`) passes `astro check` and the page
+  fails to compile (4 December 2026).
+- If the diff touches `src/lib/worksheets.ts`, `WorksheetBuilder.svelte`,
+  the Unison ABC writer (`createConcatString`) or `exercise-link.ts`, run
+  `scripts/check-worksheets.ts`: it checks every QR link opens its sheet's
+  notes and every answer key names them.

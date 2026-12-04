@@ -12,17 +12,29 @@ import type { RhythmWithPattern } from "./types";
 export function beatsFirstBar(rhythm: RhythmWithPattern[], tsPerMeasure: number, compound: boolean): RhythmWithPattern[] {
   let sum = 0;
   let cut = -1;
+  /** What a note tied over the first barline leaves in bar 2, written there as a plain note. */
+  let spill: RhythmWithPattern[] = [];
   for (let i = 0; i < rhythm.length; i++) {
     sum += rhythm[i].totalValue;
     if (sum === tsPerMeasure) {
       cut = i + 1;
       break;
     }
-    if (sum > tsPerMeasure) return rhythm; // a note tied over the barline: leave it
+    if (sum > tsPerMeasure) {
+      // A note tied over the barline (TMEA Level III on): bar 1 becomes beats
+      // as always, and the part past the barline a note of its own length.
+      const over = catalogue.find(
+        (r) => !r.pattern && !r.rest && r.totalValue === sum - tsPerMeasure && (r.meterKind ?? "simple") === (compound ? "compound" : "simple")
+      ) ?? catalogue.find((r) => !r.pattern && !r.rest && r.totalValue === sum - tsPerMeasure);
+      if (!over) return rhythm;
+      spill = expand(over);
+      cut = i + 1;
+      break;
+    }
   }
-  if (cut < 0 || cut >= rhythm.length) return rhythm; // a one-bar exercise keeps its cadence
+  if (cut < 0 || (cut >= rhythm.length && !spill.length)) return rhythm; // a one-bar exercise keeps its cadence
   const figure = catalogue.find((r) => r.name === (compound ? "threeEighths" : "quarter"));
   if (!figure) return rhythm;
   const bar = Array.from({ length: Math.round(tsPerMeasure / figure.totalValue) }, () => expand(figure)).flat();
-  return [...bar, ...rhythm.slice(cut)];
+  return [...bar, ...spill, ...rhythm.slice(cut)];
 }

@@ -161,6 +161,20 @@ it offers **Keep as my version** (`UserPreference.trackOverrides`, keyed
 `track:<step id>:<rhythm|notes>`, which is also the class-progress and
 assignment key; an assignment copies the teacher's version in). Links:
 `/sightreading?track=<step id>&part=rhythm|notes`.
+**Rests in a step's note exercise (3 December 2026).** Blaine: band steps had
+"way too many rests", quarter and half above all. A rest was drawn as one
+figure among a step's few (one of two at step 3), so a third of step 3's
+music was rest and a fifth of steps 4-5's. A note exercise now passes
+`restBias: COURSE_REST_BIAS` (0.25, `curriculum/options.ts`; the Choral
+page's figure) to `createNewSr`, which turns whole, half and quarter rests
+down through `generateRandomRhythm`'s `weightBias`; the eighth rest and
+eighth stays, being a taught figure, and the rhythm drill keeps its rests.
+AbcjsSingle sets it while a course step's notes are the active preset;
+check-tracks and the worksheets pass it too. Measured on trumpet, 60 runs a
+step: step 3 33% rest to 15%, 4 22% to 9%, 5 20% to 6%, 6-10 10-16% to 4-6%;
+on the page, step 4 notes 9% rests, its rhythm drill 15% (unchanged). Nothing
+else passes `restBias`, so no other exercise changed (snapshots unmoved).
+
 `bun run scripts/check-tracks.ts` generates every half of every step
 (`RUNS`, `TRACK=`): in range, at least three pitches. Clean at 60 runs a step
 (7 October 2026) after two fixes: no progression while a line only steps
@@ -408,10 +422,51 @@ meter takes (`measuresByMeter`), the largest interval (a 4th, a 5th, then an
 octave; measured across rests, generateUnison `restHoldsLine`), fi and si at
 Level IV. The first bar is all quarters, all eighths in 6/8
 (`firstBarBeats`, first-bar.ts). Every exercise ends on do, as NYSSMA's do (`endOnDo`; Blaine, 8 October
-2026: all the examples do). Tied notes are off (Blaine: never used in an
-audition); a compound dotted-eighth figure is not in the catalogue yet.
+2026: all the examples do). Tied notes were off until 4 December 2026
+(below); a compound dotted-eighth figure is not in the catalogue yet.
 Matches Sight Reading Factory's Texas All-State levels (checked 8 October
 2026). All 180 level x part x key x meter cells clean.
+**Easier to sing in unison (Blaine, 4 December 2026: too many eighth rest
+and eighth figures, the range too extreme, the line sitting at the top).**
+Each part's top note is two steps under the chart's (`TOP_DROP`; Soprano
+C4-E5, the chart's own range is `tmeaChartRange`, which the voice pills in
+readers.ts keep). The line keeps to the middle of the range: generateUnison
+`centerPull` (`TMEA_CENTER_PULL` 2.5) weights each pitch by
+exp(-pull x (distance from the middle / half the range)^2), and the reach for
+least-sung pitches drops from RANGE_SPREAD 2 to 1 while it is on. Figures by
+name through `rhythmBias` (`TMEA_RHYTHM_BIAS`; that morning eighth rest and
+eighth x0.25, dotted figures up; retuned the same day from the past Area
+melodies, below). Levels III-IV tie notes over the barline, which the chart allows ("tied
+note values"), with `tieBias` (6 that morning, 2 after the past melodies below) making a note that runs over the bar likelier;
+the first bar stays all beats when one does (first-bar.ts writes the part past
+the barline as its own note). Measured (scratch script, 30 runs a cell, before
+and after): eighth rest and eighth about 4.2 an exercise to 1.4 (I-II) and 0.7
+(III-IV); dotted figures 1.8 to 2.8 (I), 3.9 to 5.9 (III-IV); ties 0 to about
+0.55 an exercise at III-IV; the top note 5-9% of the notes to 2-5%, the middle
+half of the range 43-62% to 55-80%. check-tmea, check-worksheets, check:rhythm,
+check:nyssma, the sweep and `bun run test` clean.
+
+**Measured against the past Area melodies (4 December 2026).** The twelve
+past Area round melodies (2014-2024, notes/reference-pieces/tmea-area, with
+the scripts that compare them with Level IV Soprano) move by step 47%, a
+third 27%, a fourth 15%, a fifth 6%, a sixth 4%, never further; half their
+notes are quarters, 2% sixteenths (a dotted eighth and sixteenth, in three of
+twelve); rests only before a pickup, at the end, and twice inside the line;
+no ties (the chart allows them from Level III; the tie bias is 2, so about
+one exercise in two has one); nine of twelve close re-do or ti-do; span about
+so below do to la above. Ours before: 41% sixteenths, 15% quarters, 2.7 rests
+inside the line, a sixth or more 6.8 times an exercise (sevenths and octaves
+14% of moves), 34% closing by step. Now: `TMEA_RHYTHM_BIAS` (quarters x4,
+sixteenth figures x0.05, dotted eighth x0.4, rests x0.1-0.15),
+`TMEA_INTERVAL_WEIGHTS` (generateUnison `intervalWeights`, by move size, into
+the note and the chord that offers it) and `endByStep` (the note before the
+last re or ti, in the i === numOfChords - 2 branch): 5% sixteenths, 41%
+quarters, steps 53%, thirds 22%, fourths 14%, fifths 6%, sixths 2%, sevenths
+0%, 91% closing by step, 1.25 rests inside the line (mostly a breath after
+the half-way cadence). Still apart: 3.1 notes a bar to their 3.6, ti 14% of
+notes to their 8%, mi 10% to 16%. The past melodies have no fi or si (the
+2025 chart added them at Level IV).
+
 A teacher picks one of four levels (`TMEA_LEVELS`, ids `tmea-voice-1` to
 `-4`, the class check mark `tmea:tmea-voice-2`); the part is the one on
 Reading as (a plain voice: bass clef the Bass, else the Soprano), and the
@@ -431,3 +486,63 @@ day). A compound meter with no compound figure remembered gets the Core ones.
 selection that still cannot fit its meter is a `SettingsError`
 (`src/lib/settings-error.ts`), which /api/generate answers with a 400 and the
 reader's message, so it no longer sets off the health alerts (5xx only).
+
+**Accidentals in the written line (3 December 2026).** The worksheet answer-key
+check found the Unison ABC writer (`createConcatString`) printing wrong notes
+at TMEA Level IV, about 12% of exercises (74 of 600): after B natural in an E
+flat bar, a plain B flat was written bare and so read as B natural (the w:
+line sang so); and a rest, which keeps the name of the note before it, was
+counted as writing that note's accidental, so the next ^A in the bar went
+bare. Now a plain note after an accidental restates the key's own accidental
+(`keyAccidentalFor`), and rests write none. After: 0 in 2,010 worksheet
+exercises across every NYSSMA, TMEA and UIL cell; check:rhythm, check:nyssma,
+check-tmea, the Unison sweep and the regression snapshots unchanged. Share
+links also refused the tenor's `treble-8` clef (`UNISON_CLEFS`), so a TMEA
+Tenor link never opened; it is allowed now.
+
+### Natural proportions and How often (4 December 2026)
+
+Every Unison line now asks for real sight-reading's proportions
+(`src/lib/line-proportions.ts`, `unisonProportions`), measured on the past
+TMEA Area melodies (notes/reference-pieces/tmea-area). Before, every selected
+figure got about the same share of bars (rhythm-generation's variety factor)
+and every chord tone in reach the same chance, so a teacher's own settings
+with sixteenths selected and an octave allowed wrote 45% sixteenths, 10%
+quarters, 4.5 rests and ten leaps of a sixth or more an exercise.
+
+- **Rhythm** (`NATURAL_RHYTHM_BIAS`, by figure name, both meters: the 6/8
+  writer `generateCompoundRhythm` takes `weightBias` now; before, 6/8 ignored
+  every bias, TMEA's too): quarters x2, dotted quarter and eighth x1.5,
+  sixteenth figures x0.3, dotted eighth and sixteenth x0.6, rests x0.3. Free
+  settings and saved presets, ladder steps and course steps, sung only (a
+  rhythm-only drill's figures are the lesson). NYSSMA keeps its own measured
+  shaping; TMEA its own stronger map.
+- **A step's new figure** (`ladderFocus`, `courseFocus`: in this sung step
+  and no earlier one) is as strong as the strongest figure in the selection;
+  a new rest keeps its old share against it (the course's COURSE_REST_BIAS).
+  `scripts/check-proportions.ts` checks every ladder and course step: a new
+  figure (not a rest) that came at least once an exercise may not come 20%
+  less. It passes; what falls is rests (on purpose) and a few rare figures,
+  four sixteenths the step after it came in (about 2 to 0.5 an exercise).
+- **Moves** (`NATURAL_INTERVAL_WEIGHTS`, generateUnison `intervalWeights`):
+  free settings and saved presets in Max skip mode only. A ladder or course
+  step's skip size is what it teaches; exact skips shape their own moves.
+- **How often (advanced)** in the Rhythm tab: Less (x0.3), Normal, More (x3)
+  per selected figure, over everything above. Native radios, a fieldset per
+  figure. Saved with the settings and presets (`rhythmFrequency`, written
+  only when set, so older presets read as unedited), in the settings link
+  (`rhythmFreq=quarter:more`), reset by every level and step applied.
+- The generator's defaults are unchanged: the page, worksheets.ts,
+  check-ladder and check-tracks all ask through `unisonProportions`, so the
+  regression snapshots (which call it directly) did not move. `createNewSr`
+  cleans these inputs (`cleanProportionParams`): /api/generate passes params
+  straight through, and a NaN weight would break the weighted draw.
+  `rhythmBias` now wins over `restBias` where both are sent (only the old
+  callers send restBias alone).
+
+Measured, the free settings above (200 exercises, before -> after; the past
+Area melodies in brackets): notes a bar 5.1 -> 3.8 [3.6]; sixteenths 45% ->
+20% of notes [2%]; quarters 10% -> 24% [50%]; steps 25% -> 41% [47%];
+sevenths and octaves 16% -> 2% [0%]; sixths and wider 9.9 -> 1.9 an exercise
+[1.2]; rests 4.5 -> 2.0 [0.5]. Endings were left alone (TMEA's endByStep is
+TMEA's: 14% of free-setting lines close by step, 75% of the past melodies).

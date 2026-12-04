@@ -16,9 +16,15 @@
  * Unlike NYSSMA, the chart sets the keys and the range per voice part, so a
  * level is four presets: Soprano, Alto, Tenor, Bass. The first measure is all
  * quarter notes (all eighths in 6/8), and the length follows the meter.
- * Tied notes are left off: Blaine has never seen them used in an audition.
  * Matches what Sight Reading Factory's Texas All-State levels write (checked
  * 8 October 2026, levels 1, 3 and 4, soprano).
+ *
+ * Made easier to sing in unison (Blaine, 4 December 2026): each part's top
+ * note is two steps under the chart's, and the line keeps to the middle of
+ * the range (TMEA_CENTER_PULL); the eighth rest and eighth comes up a quarter
+ * as often and the dotted figures more (TMEA_RHYTHM_BIAS); and Levels III-IV
+ * tie notes across the barline, as the chart allows ("tied note values").
+ * Tied notes were off until then (Blaine, October: never seen in an audition).
  */
 import { ALL_LAND_ON, policyFor, type SkipSettings } from "./skip-settings";
 import { capsFor } from "./short-note-skips";
@@ -40,7 +46,7 @@ export interface TmeaLevel {
   meters: string[];
   /** Bars by meter (the chart's lengths). */
   measuresByMeter: Record<string, number>;
-  /** The written range, noteArray indices (14 is middle C). */
+  /** The written range, noteArray indices (14 is middle C): the chart's, with the top two steps lower. */
   range: { min: number; max: number };
   clef: "treble" | "treble-8" | "bass";
   /** Simple-meter figures, and 6/8's. */
@@ -51,7 +57,43 @@ export interface TmeaLevel {
   /** Raised degrees (1-based): Level IV's fi and si. */
   sharpDegrees: number[];
   bpm: number;
+  /** Notes tied across the barline: the chart's "tied note values", Level III on. */
+  ties: boolean;
 }
+
+/**
+ * Rhythm figures turned up or down by name (rhythm-generation weightBias).
+ * The eighth rest and eighth came as often as a plain eighth pair, about four
+ * an exercise; the dotted figures are what the rounds test.
+ */
+export const TMEA_RHYTHM_BIAS: Record<string, number> = {
+  quarter: 4,
+  dotQuarterEighth: 2.5,
+  dotHalf: 1,
+  // The past Area melodies (2014-2024) have a dotted eighth and sixteenth in
+  // three of twelve, and no other sixteenths; ours were 41% sixteenths.
+  dotEighthSixteenth: 0.4,
+  fourSixteenths: 0.05,
+  eighthSixteenthSixteenth: 0.05,
+  sixteenthSixteenthEighth: 0.05,
+  // A rest inside the line: one in twelve past melodies.
+  eighthRestEighth: 0.1,
+  quarterRest: 0.15,
+};
+
+/**
+ * Moves by size, diatonic steps from a repeat to a seventh and up
+ * (generateUnison intervalWeights): the past Area melodies move by step 47%,
+ * a third 27%, a fourth 15%, a fifth 6%, a sixth 4%, and never further.
+ */
+export const TMEA_INTERVAL_WEIGHTS = [0.3, 1, 0.8, 0.5, 0.25, 0.15, 0.02, 0.02];
+
+/** With ties on (Level III on), how much likelier a note that runs over the barline is (generateUnison tieBias). */
+export const TMEA_TIE_BIAS = 2;
+
+/** How hard the line keeps to the middle of the range (generateUnison centerPull). */
+export const TMEA_CENTER_PULL = 2.5;
+
 
 // noteArray indices: C2 0, C3 7, C4 14, C5 21, C6 28.
 const N = { G2: 4, C3: 7, D3: 8, E3: 9, G3: 11, A3: 12, C4: 14, D4: 15, E4: 16, G4: 18, D5: 22, E5: 23, G5: 25 };
@@ -62,12 +104,23 @@ const KEYS: Record<1 | 2 | 3 | 4, Record<TmeaPart, string[]>> = {
   3: { Soprano: ["Eb", "E", "F", "G"], Alto: ["Bb", "C", "D", "Eb"], Tenor: ["Eb", "E", "F", "G"], Bass: ["Bb", "C", "D", "Eb"] },
   4: { Soprano: ["Eb", "E", "F", "G"], Alto: ["Bb", "C", "D", "Eb"], Tenor: ["Eb", "E", "F", "G"], Bass: ["Bb", "C", "D", "Eb"] },
 };
-// Levels I-II: Alto A3-D5, Tenor E3-G4, Bass G2-D4; III-IV: Alto to Eb5, Tenor from D3, Bass to Eb4
-// (E in the index: the key's flat spells it). Soprano C4-G5 throughout.
-const RANGES: Record<"low" | "high", Record<TmeaPart, { min: number; max: number }>> = {
+// The chart: Levels I-II Alto A3-D5, Tenor E3-G4, Bass G2-D4; III-IV Alto to Eb5, Tenor from D3,
+// Bass to Eb4 (E in the index: the key's flat spells it). Soprano C4-G5 throughout.
+// Written here with each top note two steps lower (Blaine, 4 December 2026): Soprano to E5,
+// Alto to B4 (C5 at III-IV), Tenor to E4, Bass to B3 (C4 at III-IV).
+const TOP_DROP = 2;
+const CHART_RANGES: Record<"low" | "high", Record<TmeaPart, { min: number; max: number }>> = {
   low: { Soprano: { min: N.C4, max: N.G5 }, Alto: { min: N.A3, max: N.D5 }, Tenor: { min: N.E3, max: N.G4 }, Bass: { min: N.G2, max: N.D4 } },
   high: { Soprano: { min: N.C4, max: N.G5 }, Alto: { min: N.A3, max: N.E5 }, Tenor: { min: N.D3, max: N.G4 }, Bass: { min: N.G2, max: N.E4 } },
 };
+const RANGES = Object.fromEntries(
+  Object.entries(CHART_RANGES).map(([k, parts]) => [
+    k,
+    Object.fromEntries(Object.entries(parts).map(([p, r]) => [p, { min: r.min, max: r.max - TOP_DROP }])),
+  ])
+) as typeof CHART_RANGES;
+/** The chart's own range for a part (Levels I-II or III-IV), before the top is lowered: the voice pills take I-II's (readers.ts). */
+export const tmeaChartRange = (level: 1 | 2 | 3 | 4, part: TmeaPart) => ({ ...CHART_RANGES[level >= 3 ? "high" : "low"][part] });
 const CLEF: Record<TmeaPart, TmeaLevel["clef"]> = { Soprano: "treble", Alto: "treble", Tenor: "treble-8", Bass: "bass" };
 
 // Whole, half, quarter, eighth notes, dotted quarters, dotted halves, quarter and eighth rests.
@@ -113,6 +166,7 @@ function level(n: 1 | 2 | 3 | 4, part: TmeaPart): TmeaLevel {
     maxSkip: n === 1 ? 3 : n === 2 ? 4 : 7,
     sharpDegrees: n === 4 ? [4, 5] : [],
     bpm: 72,
+    ties: upper,
   };
 }
 
@@ -187,7 +241,13 @@ export function tmeaGenerationParams(l: TmeaLevel, opts: { key: string; meter: s
     scaleDegrees: [1, 2, 3, 4, 5, 6, 7], selectedSharpDegrees: l.sharpDegrees, selectedFlatDegrees: [],
     key: opts.key, showSolfege: true, lyricSystem: "movable", rhythmOnly: false,
     showRhythmSyllables: true, syllableSystemId: "kodaly",
-    allowTiesAcrossBarline: false,
+    allowTiesAcrossBarline: l.ties,
+    rhythmBias: TMEA_RHYTHM_BIAS,
+    tieBias: TMEA_TIE_BIAS,
+    centerPull: TMEA_CENTER_PULL,
+    intervalWeights: TMEA_INTERVAL_WEIGHTS,
+    // Close re-do or ti-do, as nine of the twelve past Area melodies do.
+    endByStep: true,
     firstBarBeats: true,
     // The chart's largest interval is the one sung, across a rest too.
     restHoldsLine: true,
