@@ -1,4 +1,5 @@
 import { keySignatures as sharedKeySignatures } from "../resources/key-signatures";
+import { cleanProportionParams } from "./line-proportions";
 import { chords } from "../resources/chords";
 import { writeProgressionLine } from "./unison-progressions";
 import type { Chord } from "../types/ChordSet";
@@ -2705,6 +2706,8 @@ const BORROWED_MINOR_TONIC: Chord = {
  * them again.
  */
 export function createNewSr(params: any) {
+  // The proportions arrive straight from /api/generate: finite and bounded, or dropped.
+  if (params && typeof params === "object") cleanProportionParams(params);
   const wantSharps = new Set<number>(
     Array.from(params?.selectedSharpDegrees ?? []).map((d: any) => (Number(d) - 1) % 12)
   );
@@ -3119,11 +3122,15 @@ function createNewSrOnce(params: any) {
           // came once in seven TMEA exercises.
           typeof params.restBias === "number" || params.rhythmBias || typeof params.tieBias === "number"
             ? {
+                // rhythmBias wins: the page works the course's restBias, a
+                // step's new figure and the reader's own choice into it
+                // (line-proportions.ts); restBias alone is the worksheets' and
+                // scripts' older form.
                 weightBias: {
-                  ...((params.rhythmBias as Record<string, number> | undefined) ?? {}),
                   ...(typeof params.restBias === "number"
                     ? Object.fromEntries((params.rhythms as Rhythm[]).filter((r) => r.rest === true).map((r) => [r.name, params.restBias]))
                     : {}),
+                  ...((params.rhythmBias as Record<string, number> | undefined) ?? {}),
                 },
                 ...(typeof params.tieBias === "number" && params.allowTiesAcrossBarline === true
                   ? {

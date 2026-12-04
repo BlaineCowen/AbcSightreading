@@ -128,7 +128,8 @@ function fillSpan(
   meter: ExerciseMeter,
   measures: number,
   allowTies: boolean,
-  timeUsed: Map<string, number>
+  timeUsed: Map<string, number>,
+  weightBias?: Record<string, number>
 ): Rhythm[] | null {
   const dead = new Set<number>();
   const walk = (pos: number): Rhythm[] | null => {
@@ -141,7 +142,7 @@ function fillSpan(
       // Variety by time used, not count, as in simple meter.
       const variety = Math.max(1, 5 - (timeUsed.get(r.name) ?? 0) / meter.tsPerMeasure);
       const stillness = r.totalValue >= meter.tsPerMeasure && !endsPhrase ? MID_PHRASE_FULL_BAR_PENALTY : 1;
-      return r.weight * variety * stillness;
+      return r.weight * variety * stillness * Math.max(0.001, weightBias?.[r.name] ?? 1);
     };
     for (const r of weightedOrder(legal, weightOf)) {
       timeUsed.set(r.name, (timeUsed.get(r.name) ?? 0) + r.totalValue);
@@ -168,7 +169,9 @@ export function generateCompoundRhythm(
   measures: number,
   available: Rhythm[],
   selectedCadences: Cadence[],
-  allowTies: boolean
+  allowTies: boolean,
+  /** Per-figure multipliers by name, as simple meter's weightBias (line-proportions.ts). */
+  weightBias?: Record<string, number>
 ): RhythmWithPattern[] {
   const figures = available.filter(
     (r) =>
@@ -211,7 +214,7 @@ export function generateCompoundRhythm(
       cadence.length > 0 &&
       cadenceUnits <= end - start &&
       spanFits(start, end - cadenceUnits, figures, meter, allowTies);
-    const body = fillSpan(start, closes ? end - cadenceUnits : end, figures, meter, measures, allowTies, timeUsed);
+    const body = fillSpan(start, closes ? end - cadenceUnits : end, figures, meter, measures, allowTies, timeUsed, weightBias);
     if (!body) throw cantFill();
     for (const r of body) result.push(...expand(r));
     if (closes) {

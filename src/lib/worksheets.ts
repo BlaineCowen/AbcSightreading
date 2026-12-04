@@ -19,6 +19,7 @@
  *
  * UIL exercises are 8 bars, as the Choral page starts every level.
  */
+import { courseFocus, unisonProportions } from "./line-proportions";
 import { createNewSr, assembleUnisonAbc, type UnisonScore } from "./generateUnison";
 import { nyssmaGenerationParams, nyssmaVoiceLevels, type NyssmaLevel } from "./nyssma-presets";
 import { tmeaGenerationParams, tmeaPartLevel, TMEA_PARTS, type TmeaPart } from "./tmea-presets";
@@ -252,7 +253,11 @@ function courseExercise(n: number, trackId: string): WorksheetExercise {
     key, showSolfege: false, lyricSystem: "names", rhythmOnly: false,
     showRhythmSyllables: false, syllableSystemId: "counting",
     moveOnEighthNotes: true, accidentalsFollowStep: true, allowTiesAcrossBarline: part.ties, progressions: part.progressions ?? true,
-    restBias: COURSE_REST_BIAS,
+    // As the page sends a course step's note exercise (line-proportions.ts).
+    ...unisonProportions({
+      source: "course", selected: part.rhythms, rhythmOnly: false, exactSkips: false, restBias: COURSE_REST_BIAS,
+      focus: courseFocus(track.steps, track.steps.findIndex((s) => s.number === n)),
+    }),
     partsObject: { numofParts: 1, parts: { Unison: { order: 0, smallName: "U" } } },
   };
   const [, , score] = quietly(() => createNewSr(params as any)) as [string, unknown, UnisonScore];

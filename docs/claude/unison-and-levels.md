@@ -499,3 +499,50 @@ exercises across every NYSSMA, TMEA and UIL cell; check:rhythm, check:nyssma,
 check-tmea, the Unison sweep and the regression snapshots unchanged. Share
 links also refused the tenor's `treble-8` clef (`UNISON_CLEFS`), so a TMEA
 Tenor link never opened; it is allowed now.
+
+### Natural proportions and How often (4 December 2026)
+
+Every Unison line now asks for real sight-reading's proportions
+(`src/lib/line-proportions.ts`, `unisonProportions`), measured on the past
+TMEA Area melodies (notes/reference-pieces/tmea-area). Before, every selected
+figure got about the same share of bars (rhythm-generation's variety factor)
+and every chord tone in reach the same chance, so a teacher's own settings
+with sixteenths selected and an octave allowed wrote 45% sixteenths, 10%
+quarters, 4.5 rests and ten leaps of a sixth or more an exercise.
+
+- **Rhythm** (`NATURAL_RHYTHM_BIAS`, by figure name, both meters: the 6/8
+  writer `generateCompoundRhythm` takes `weightBias` now; before, 6/8 ignored
+  every bias, TMEA's too): quarters x2, dotted quarter and eighth x1.5,
+  sixteenth figures x0.3, dotted eighth and sixteenth x0.6, rests x0.3. Free
+  settings and saved presets, ladder steps and course steps, sung only (a
+  rhythm-only drill's figures are the lesson). NYSSMA keeps its own measured
+  shaping; TMEA its own stronger map.
+- **A step's new figure** (`ladderFocus`, `courseFocus`: in this sung step
+  and no earlier one) is as strong as the strongest figure in the selection;
+  a new rest keeps its old share against it (the course's COURSE_REST_BIAS).
+  `scripts/check-proportions.ts` checks every ladder and course step: a new
+  figure (not a rest) that came at least once an exercise may not come 20%
+  less. It passes; what falls is rests (on purpose) and a few rare figures,
+  four sixteenths the step after it came in (about 2 to 0.5 an exercise).
+- **Moves** (`NATURAL_INTERVAL_WEIGHTS`, generateUnison `intervalWeights`):
+  free settings and saved presets in Max skip mode only. A ladder or course
+  step's skip size is what it teaches; exact skips shape their own moves.
+- **How often (advanced)** in the Rhythm tab: Less (x0.3), Normal, More (x3)
+  per selected figure, over everything above. Native radios, a fieldset per
+  figure. Saved with the settings and presets (`rhythmFrequency`, written
+  only when set, so older presets read as unedited), in the settings link
+  (`rhythmFreq=quarter:more`), reset by every level and step applied.
+- The generator's defaults are unchanged: the page, worksheets.ts,
+  check-ladder and check-tracks all ask through `unisonProportions`, so the
+  regression snapshots (which call it directly) did not move. `createNewSr`
+  cleans these inputs (`cleanProportionParams`): /api/generate passes params
+  straight through, and a NaN weight would break the weighted draw.
+  `rhythmBias` now wins over `restBias` where both are sent (only the old
+  callers send restBias alone).
+
+Measured, the free settings above (200 exercises, before -> after; the past
+Area melodies in brackets): notes a bar 5.1 -> 3.8 [3.6]; sixteenths 45% ->
+20% of notes [2%]; quarters 10% -> 24% [50%]; steps 25% -> 41% [47%];
+sevenths and octaves 16% -> 2% [0%]; sixths and wider 9.9 -> 1.9 an exercise
+[1.2]; rests 4.5 -> 2.0 [0.5]. Endings were left alone (TMEA's endByStep is
+TMEA's: 14% of free-setting lines close by step, 75% of the past melodies).
