@@ -17,8 +17,12 @@ test("four levels, four parts each, with the chart's keys, ranges and meters", (
   expect(tmeaById["tmea-voice-1-soprano"].keys).toEqual(["F", "G"]);
   expect(tmeaById["tmea-voice-2-alto"].keys).toEqual(["C", "D", "Eb"]);
   expect(tmeaById["tmea-voice-3-bass"].keys).toEqual(["Bb", "C", "D", "Eb"]);
-  expect(tmeaById["tmea-voice-1-bass"].range).toEqual({ min: 4, max: 15 }); // G2-D4
-  expect(tmeaById["tmea-voice-3-tenor"].range).toEqual({ min: 8, max: 18 }); // D3-G4
+  // The chart's ranges with the top two steps lower (Blaine, 4 December 2026).
+  expect(tmeaById["tmea-voice-1-bass"].range).toEqual({ min: 4, max: 13 }); // G2-B3 (chart G2-D4)
+  expect(tmeaById["tmea-voice-3-tenor"].range).toEqual({ min: 8, max: 16 }); // D3-E4 (chart D3-G4)
+  expect(tmeaById["tmea-voice-1-soprano"].range).toEqual({ min: 14, max: 23 }); // C4-E5 (chart C4-G5)
+  expect(tmeaById["tmea-voice-1-soprano"].ties).toBe(false);
+  expect(tmeaById["tmea-voice-3-soprano"].ties).toBe(true); // the chart's "tied note values" from Level III
   expect(tmeaById["tmea-voice-1-tenor"].clef).toBe("treble-8");
   expect(tmeaById["tmea-voice-1-soprano"].meters).toEqual(["4/4", "2/4"]);
   expect(tmeaById["tmea-voice-3-soprano"].meters).toContain("6/8");

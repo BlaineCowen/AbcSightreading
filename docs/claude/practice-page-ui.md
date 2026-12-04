@@ -412,3 +412,58 @@ on the tapped note (`abcjs-note_selected`) is taken off when Grade opens, when
 a run starts and on any tap while Grade is open (`clearNoteSelection`); the
 start line (where Play begins) stays. Checked in Chrome with real mouse input:
 a drag selected nothing, a click selected the note, opening Grade cleared it.
+
+## Worksheets (/worksheets) and the TpT sets (3 December 2026)
+
+`/worksheets` (public, indexed, in `seo.ts`; `WorksheetBuilder.svelte`,
+rules in `src/lib/worksheets.ts`) prints sight-reading sheets: NYSSMA Voice
+I-V (treble or bass), TMEA All-State I-IV (a part), UIL 1-5 (a voicing), or
+Band or Orchestra (an instrument's course, steps 3-17, each in its written
+key and clef: chair tests), 5, 10, 20 or 40 exercises, all at one level ("top") or climbing from the
+family's first level to the one chosen ("progressive"). **Under the notes**
+(Blaine, 3 December 2026, replacing the answer key): nothing, solfège
+("movable do", nothing said about minor), or note names; band offers nothing
+or names only (band and orchestra), since an instrument reads names, never solfège. Each choice is
+the same score written with the generator's own lyric line, and changing it
+redraws the same notes. Each exercise is written with the params the
+practice page uses (`nyssmaGenerationParams`, `tmeaGenerationParams`, for UIL
+what `AbcjsChoral` hands the generator at 8 bars through
+`src/lib/choral-voicings.ts`, a copy of the component's voicing table: keep
+the two in step; for band what `scripts/check-tracks.ts` does). The band
+course is a first-year sequence: harder band levels for high school chair
+tests do not exist yet.
+
+- QR codes: one a sheet, top right (Blaine, 3 December 2026: one an
+  exercise was too many and in awkward places). It opens the practice page at
+  the sheet's highest level and voice (`practiceHref`: `?nyssma=` with the
+  clef and the Soprano or Bass voice's range, since the clef alone left the
+  line in treble range on a bass staff; `?tmea=`; `?uil=&voicing=`), writing
+  new exercises there, so nothing is stored. A signed-out visitor gets the
+  usual 10 free exercises a month (counted in localStorage). On screen each
+  exercise also has a "Hear and practice this one" link carrying the exercise
+  itself (`exercise-link.ts`); it does not print. Exercises are 8 bars, as
+  the Choral page starts every UIL level.
+- On a phone the letter pages shrink to the screen (`zoom` from the
+  container's width; print resets it).
+- Pages are laid out in the component, not by the browser: each exercise is
+  drawn off screen, measured, and packed onto letter pages, so every sheet
+  gets the name line. Print hides the navbar, footer and form (`header` is
+  hidden by globals.css's print block: no `<header>` inside a sheet).
+- `&tpt=1` adds a cover; `&offer=1` a closing page with the Educator code
+  (`TPT_CODE` in `src/lib/tpt.ts`, explained at `/tpt`). The offer stays out
+  of what is listed on TpT: its seller guidelines forbid using TpT "to drive
+  traffic to another website or business" (help center, read 3 December
+  2026), while QR codes to supplemental free content are allowed.
+  `scripts/worksheets-pdf.ts` prints the 56 Teachers Pay Teachers sets (each
+  voice or instrument x climb/top: choir, band, orchestra) to `marketing/tpt/sets-v2`
+  with four square thumbnails and the listing text, nothing under the notes
+  (`UNDER=solfege|names` for those editions, `OFFER=1` for the offer page),
+  and checks each before writing it. A run with `ONLY=` rewrites
+  `products.md` with only its own sets.
+- Checks: `tests/unit/worksheets.test.ts` (every family, level and voice:
+  each under-notes choice and link round trip), `scripts/check-worksheets.ts`
+  (the page end to end: one QR a sheet = its link, solfège and names = the
+  notes, print, links opened on the practice pages at the right level, clef
+  and parts). The checker works syllables and names out from the ABC alone,
+  ties included (`scripts/worksheet-answer-check.ts`). It found two Unison ABC writer bugs,
+  fixed the same day (unison-and-levels.md, TMEA).

@@ -50,6 +50,15 @@ export function trackStepOptions(track: Track, step: TrackStep, kind: TrackPartK
   };
 }
 
+/**
+ * How much a course step's note exercise turns its whole, half and quarter
+ * rests down (generateUnison `restBias`), as the Choral page does for its
+ * levels: rests are punctuation in a line, not material. Blaine, 3 December
+ * 2026: band steps had "way too many rests". The rhythm drill keeps them at
+ * full weight, where they are the thing being taught.
+ */
+export const COURSE_REST_BIAS = 0.25;
+
 /** The notes of the latest step at or before `n` that has them. */
 function lastNotes(track: Track, n: number) {
   for (let i = n; i >= 1; i--) {

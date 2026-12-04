@@ -219,3 +219,7 @@ make assignments on localhost unless that is the task, and never point
   `.env`, not `.env.local`).
 - If the diff adds a pop-up, check Esc closes it and focus returns to the
   button that opened it (`use:modal`).
+- If the diff touches `src/lib/worksheets.ts`, `WorksheetBuilder.svelte`,
+  the Unison ABC writer (`createConcatString`) or `exercise-link.ts`, run
+  `scripts/check-worksheets.ts`: it checks every QR link opens its sheet's
+  notes and every answer key names them.

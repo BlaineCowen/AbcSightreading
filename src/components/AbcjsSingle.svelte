@@ -99,7 +99,7 @@
   import { revealScore } from "../lib/reveal-score";
   import { activePresetToRestore, rememberActivePreset, restoredSignature, type ActivePresetRecord } from "../lib/active-preset";
   import { stepOfKey, trackById, trackPresetKey, trackStepLabel } from "../lib/curriculum/tracks";
-  import { trackStepOptions } from "../lib/curriculum/options";
+  import { COURSE_REST_BIAS, trackStepOptions } from "../lib/curriculum/options";
   import { loadTrackPrefs, saveStepVersion, trackPrefs } from "../lib/track-prefs";
   import { linkedPresetId, openLinkedPreset } from "../lib/preset-link";
   import GradePanel from "./GradePanel.svelte";
@@ -148,7 +148,7 @@
     readShortSkipParams, eighthsFrom, capsFor, MAX_SKIP_RANGE,
   } from "../lib/short-note-skips";
   import { nyssmaById, nyssmaVoiceLevels, type NyssmaLevel } from "../lib/nyssma-presets";
-  import { TMEA_LEVELS, tmeaLevelOf, tmeaMeasures, tmeaPartLevel, tmeaSkips, type TmeaPart } from "../lib/tmea-presets";
+  import { TMEA_CENTER_PULL, TMEA_INTERVAL_WEIGHTS, TMEA_LEVELS, TMEA_RHYTHM_BIAS, TMEA_TIE_BIAS, tmeaLevelOf, tmeaMeasures, tmeaPartLevel, tmeaSkips, type TmeaPart } from "../lib/tmea-presets";
   import { ladderById, rangeForSpan, rangeForStep, stepHref, stepLabel, STEP_PARAM, type LadderStep } from "../lib/ladder";
   import {
     drawFromPool, limitFrom, meterPoolClick, parseLimit, parsePool, parseSpan, placeSpan, presetSignature, poolFrom, sameKindPool, setupSnapshot, spanFrom, togglePoolMember,
@@ -1197,7 +1197,8 @@
     selectedKey = level.keys[0];
     measures = tmeaMeasures(level, level.meters[0]);
     handleBpmChange(level.bpm);
-    allowTiesAcrossBarline = false;
+    // Ties across the barline from Level III, as the chart allows.
+    allowTiesAcrossBarline = level.ties;
     selectedScaleDegrees = new Set([1, 2, 3, 4, 5, 6, 7]);
     selectedSharpDegrees = new Set(level.sharpDegrees);
     selectedFlatDegrees = new Set();
@@ -3397,6 +3398,14 @@
       measures: activeTmea ? tmeaMeasures(activeTmea, drawnMeter) : measures,
       firstBarBeats: !!activeTmea,
       restHoldsLine: !!activeTmea,
+      // A course step's note exercise turns its rests down; its rhythm drill keeps them (curriculum/options.ts).
+      restBias: !rhythmOnly && activeTrackKey && stepOfKey(activeTrackKey)?.part === "notes" ? COURSE_REST_BIAS : undefined,
+      // A TMEA level: fewer eighth rests, more dotted figures, and a line that keeps to the middle of the range.
+      rhythmBias: activeTmea ? TMEA_RHYTHM_BIAS : undefined,
+      tieBias: activeTmea ? TMEA_TIE_BIAS : undefined,
+      centerPull: activeTmea ? TMEA_CENTER_PULL : undefined,
+      intervalWeights: activeTmea ? TMEA_INTERVAL_WEIGHTS : undefined,
+      endByStep: !!activeTmea,
       // A NYSSMA or TMEA level ends on do, with or without a progression (generateUnison endOnDo).
       endOnDo: !!activeNyssmaId || !!activeTmea,
       // A number in Max skip mode's form or the custom list - the generator takes either (skip-policy.ts).

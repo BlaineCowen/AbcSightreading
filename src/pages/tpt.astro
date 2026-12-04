@@ -1,0 +1,62 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { TPT_CODE, TPT_DAYS, TPT_REDEEM_PATH } from "../lib/tpt";
+
+/**
+ * For teachers who found us through a Teachers Pay Teachers worksheet
+ * (src/lib/tpt.ts): what the site adds to the printed sheets, and a month of
+ * Educator free with the code printed in them.
+ */
+const adds = [
+  { tone: "bg-sr-sky text-sr-sky-ink", title: "Scan for more", body: "The code on each sheet opens the practice page at its level: new exercises to hear and sing or play, as many as you like." },
+  { tone: "bg-sr-mint text-sr-mint-ink", title: "Endless new exercises", body: "The same NYSSMA, TMEA All-State and UIL levels as your worksheets, a new exercise every time you press Generate." },
+  { tone: "bg-sr-butter text-sr-butter-ink", title: "Grading by singing", body: "Students sing into the device and get each note marked, so practice at home counts." },
+  { tone: "bg-sr-peach text-sr-peach-ink", title: "Classes and assignments", body: "With Educator: join codes, student accounts with no email, assignments and each student's practice time." },
+];
+---
+
+<Layout
+  title="A free month of Educator for Teachers Pay Teachers buyers | abcSightReading"
+  description={`Bought or downloaded our sight-reading worksheets on Teachers Pay Teachers? Use code ${TPT_CODE} for ${TPT_DAYS} days of abcSightReading's Educator plan free: classes, assignments and grading by singing.`}
+  themable
+>
+  <div class="max-w-4xl mx-auto px-2 flex flex-col gap-10 pb-12">
+    <div class="text-center flex flex-col items-center gap-4 pt-4">
+      <span class="rounded-full bg-sr-mint text-sr-mint-ink text-xs font-extrabold uppercase tracking-wide px-3 py-1">For Teachers Pay Teachers buyers</span>
+      <h1 class="text-4xl md:text-5xl font-bold text-sr-ink text-balance">A month of Educator, free</h1>
+      <p class="text-lg text-sr-ink-2 max-w-2xl">
+        Thanks for using our worksheets. The sheets are the start: on abcSightReading your singers hear every exercise, sing it
+        and get graded, and you can make as many more as you like.
+      </p>
+      <div class="sr-panel p-6 flex flex-col items-center gap-3">
+        <p class="text-sr-ink-2">Your code</p>
+        <p class="text-4xl font-bold tracking-widest text-sr-ink" style="font-family: Fredoka, Nunito, sans-serif">{TPT_CODE}</p>
+        <a class="sr-btn sr-btn-go" href={TPT_REDEEM_PATH}>Use it now</a>
+        <p class="text-sm text-sr-muted max-w-sm">
+          {TPT_DAYS} days of Educator from the day you use it. No card. Sign in or make a free teacher account and the code is
+          already filled in.
+        </p>
+      </div>
+    </div>
+
+    <ul class="sr-pastels grid gap-4 sm:grid-cols-2" role="list">
+      {adds.map((a) => (
+        <li class={`rounded-[28px] p-6 ${a.tone}`}>
+          <h2 class="text-xl font-bold mb-1">{a.title}</h2>
+          <p>{a.body}</p>
+        </li>
+      ))}
+    </ul>
+
+    <div class="text-center flex flex-col items-center gap-3">
+      <h2 class="text-2xl font-bold text-sr-ink">Need more sheets?</h2>
+      <p class="text-sr-ink-2 max-w-xl">
+        Print new ones any time, free, for choir or band, at any level, with solfège or note names if you want them.
+      </p>
+      <div class="flex flex-wrap gap-3 justify-center">
+        <a class="sr-btn" href="/worksheets">Free worksheets</a>
+        <a class="sr-btn sr-btn-quiet" href="/founders">Founding teachers</a>
+      </div>
+    </div>
+  </div>
+</Layout>

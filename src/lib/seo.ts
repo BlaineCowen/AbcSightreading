@@ -13,6 +13,8 @@ export const PUBLIC_PAGES = [
   "/ensemble-sightreading",
   "/how-to-use",
   "/uil-sight-reading",
+  "/worksheets",
+  "/tpt",
   "/pricing",
   "/founders",
   "/why-abc-sight-reading",

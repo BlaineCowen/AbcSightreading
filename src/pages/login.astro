@@ -5,6 +5,7 @@ import { classlinkEnabled, googleEnabled } from "../lib/server/auth";
 import { enabled as freeMonthOn, offerUntil } from "../lib/server/free-month";
 import { serverEnv } from "../lib/server/env";
 import { devSignInAllowedFrom, devSignInEmail } from "../lib/server/dev-sign-in";
+import { codeOffer } from "../lib/server/codes";
 
 // The ClassLink button stays off the production login page until a real
 // district has signed in with it (Blaine, 26 October 2026: only ClassLink's
@@ -21,6 +22,11 @@ try {
   const next = new URL(Astro.url.searchParams.get("next") ?? "", Astro.url.origin);
   const raw = next.pathname === "/account" ? next.searchParams.get("code") : null;
   if (raw && /^[A-Za-z0-9-]{3,30}$/.test(raw)) code = raw.toUpperCase();
+} catch {}
+// What it gives (Educator for 30 days...), so the page pitches the code, not the free month.
+let offer: Awaited<ReturnType<typeof codeOffer>> = null;
+try {
+  offer = code ? await codeOffer(code) : null;
 } catch {}
 
 // The dev server's one-tap sign-in (dev-sign-in.ts): this computer or a Tailscale device only.
@@ -47,6 +53,8 @@ const devNext = next.startsWith("/") && !next.startsWith("//") ? next : "/";
       freeMonth={freeMonthOn()}
       freeMonthUntil={offerUntil()}
       code={code}
+      codePlan={offer?.plan ?? null}
+      codeDays={offer?.days ?? null}
     />
   </div>
 </Layout>

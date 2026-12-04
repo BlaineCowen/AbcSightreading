@@ -1,0 +1,28 @@
+---
+import Layout from "../layouts/Layout.astro";
+import WorksheetBuilder from "../components/WorksheetBuilder.svelte";
+
+/**
+ * Free printable sight-reading worksheets (src/lib/worksheets.ts): NYSSMA,
+ * TMEA All-State and UIL levels for choir, the band course's steps for each
+ * band instrument (chair tests), with nothing, movable-do solfège or note
+ * names under the notes, and a QR code on each sheet for more practice at its
+ * level. Public and indexed. scripts/worksheets-pdf.ts prints the TpT sets from it.
+ */
+---
+
+<Layout
+  title="Free Sight-Reading Worksheets for Choir and Band: NYSSMA, TMEA, UIL, Chair Tests | abcSightReading"
+  description="Print free sight-reading worksheets for choir at NYSSMA, TMEA All-State and UIL levels (unison, SA, TB, SSA, SAB, TTB, SATB) and for every band instrument, for practice or chair tests, with solfège or note names under the notes if you want them."
+  themable
+>
+  <div class="ws-intro no-print max-w-3xl mx-auto text-center flex flex-col gap-3 pt-4 pb-6">
+    <h1 class="text-4xl md:text-5xl font-bold text-sr-ink text-balance">Sight-reading worksheets</h1>
+    <p class="text-lg text-sr-ink-2">
+      Choir or band: pick a level and a voice or instrument, then print. Every sheet is new, solfège or note names go
+      under the notes if you want them, and each sheet's QR code opens more practice at its level. Band sheets make
+      quick chair tests.
+    </p>
+  </div>
+  <WorksheetBuilder client:only="svelte" />
+</Layout>
