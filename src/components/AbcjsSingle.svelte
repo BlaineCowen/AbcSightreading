@@ -184,6 +184,7 @@
     isSyllableSystemId,
     syllableSystems,
     CUSTOM_SYLLABLE_ID,
+    prefsSetFor,
     customSyllableSystem,
   } from "../resources/rhythm-syllables";
   import "abcjs/abcjs-audio.css";
@@ -636,7 +637,7 @@
 
     const syllableSystem = getParam("syllableSystem");
     if (isChosenSyllableSystem(syllableSystem)) {
-      options.syllableSystemId = syllableSystem;
+      options.syllableSystemId = syllableButtonFor(syllableSystem);
     }
 
     if (urlParams.has("dynamics")) options.dynamics = dynamicsSetFrom(getParam("dynamics"));
@@ -805,7 +806,7 @@
       showRhythmSyllables: options.showRhythmSyllables || false,
       // Options saved before counting existed have no id at all.
       syllableSystemId: isChosenSyllableSystem(options.syllableSystemId)
-        ? options.syllableSystemId
+        ? syllableButtonFor(options.syllableSystemId)
         : defaultSyllableSystem.id,
       allowTiesAcrossBarline: options.allowTiesAcrossBarline || false,
       cursorMode: isCursorMode(options.cursorMode) ? options.cursorMode : "beat",
@@ -825,9 +826,11 @@
     };
   }
 
-  /** A built-in syllable system, or the teacher's own ("custom"). */
+  /** A built-in syllable system, or "custom" (what "Mine" was), which is now Kodály's button. */
   const isChosenSyllableSystem = (v: unknown): v is string =>
     isSyllableSystemId(v) || v === CUSTOM_SYLLABLE_ID;
+  /** The button an id means: old links and saved settings said "custom" for "Mine". */
+  const syllableButtonFor = (v: string): string => (v === CUSTOM_SYLLABLE_ID ? "kodaly" : v);
 
   const isLyricSystem = (v: unknown): v is LyricSystem =>
     v === "movable" || v === "fixed" || v === "names";
@@ -1695,13 +1698,15 @@
    * them both and lets `withChosenAnnotations` decide what shows. Returns
    * whether anything changed, so a caller can skip a redraw it does not need.
    */
-  /** The hint under the picker; "Mine" falls back to Kodály until it loads. */
-  $: syllableHint =
-    syllableSystemId === CUSTOM_SYLLABLE_ID
-      ? $mySyllables
-        ? customSyllableSystem($mySyllables).hint
-        : `${syllableSystems.kodaly.hint} (your own set is not loaded)`
-      : (syllableSystems as Record<string, { hint: string }>)[syllableSystemId]?.hint ?? "";
+  /** The teacher's own set behind the chosen button, if they have one. */
+  $: ownSyllables = prefsSetFor($mySyllables, syllableSystemId);
+  /** The hint under the picker: the teacher's words when the button reads their set. */
+  $: syllableHint = ownSyllables
+    ? customSyllableSystem(ownSyllables).hint
+    : (syllableSystems as Record<string, { hint: string }>)[syllableButtonFor(syllableSystemId)]?.hint ?? "";
+  /** Kodály's button reads "Syllables" once a teacher has their own (it may be Takadimi, or words of their own). */
+  const syllableLabel = (system: { id: string; label: string }, mine: typeof $mySyllables) =>
+    system.id === "kodaly" && mine?.syllables ? "Syllables" : system.label;
 
   /**
    * The teacher's set arrives after the page does. An exercise already written
@@ -1717,9 +1722,9 @@
   }
   $: if ($mySyllables && $mySyllables !== customLoaded) {
     customLoaded = $mySyllables;
-    if (syllableSystemId === CUSTOM_SYLLABLE_ID && currentScore) {
+    if (prefsSetFor($mySyllables, syllableSystemId) && currentScore) {
       writtenSyllableSystem = "";
-      if (relabelScore(CUSTOM_SYLLABLE_ID) && currentTune && originalTuneString) rerenderTune();
+      if (relabelScore(syllableSystemId) && currentTune && originalTuneString) rerenderTune();
     }
   }
 
@@ -3504,11 +3509,8 @@
     return withChosenSound(abc);
   }
 
-  /** The syllable systems the video offers: the built-in ones, and the teacher's own once loaded. */
-  $: playAlongSyllables = [
-    ...Object.values(syllableSystems).map((sys) => ({ id: sys.id, label: sys.label })),
-    ...($mySyllables ? [{ id: CUSTOM_SYLLABLE_ID, label: "Mine" }] : []),
-  ];
+  /** The syllable systems the video offers, each in the teacher's words when they have their own. */
+  $: playAlongSyllables = Object.values(syllableSystems).map((sys) => ({ id: sys.id, label: syllableLabel(sys, $mySyllables) }));
 
   /**
    * The play-along video is Pro: the Video button beside Generate opens it
@@ -6672,23 +6674,15 @@
                       class="sr-tok {showRhythmSyllables && syllableSystemId === system.id ? 'sr-on' : ''}"
                       on:click={() => setRhythmSyllables(system.id)}
                       aria-pressed={showRhythmSyllables && syllableSystemId === system.id}
-                    >{system.label}</button>
+                    >{syllableLabel(system, $mySyllables)}</button>
                   {/each}
-                  {#if $mySyllables}
-                    <button
-                      class="sr-tok {showRhythmSyllables && syllableSystemId === CUSTOM_SYLLABLE_ID ? 'sr-on' : ''}"
-                      on:click={() => setRhythmSyllables(CUSTOM_SYLLABLE_ID)}
-                      aria-pressed={showRhythmSyllables && syllableSystemId === CUSTOM_SYLLABLE_ID}
-                      title="Your own syllables, from your account"
-                    >Mine</button>
-                  {/if}
                 </div>
                 <p class="text-xs text-sr-faint">
                   {showRhythmSyllables
                     ? syllableHint
                     : 'No syllables. The exercise is unchanged, and turning them back on costs nothing.'}
                   {#if $mySyllables}
-                    <a class="underline ml-1" href="/account#syllables">Edit mine</a>
+                    <a class="underline ml-1" href="/account#syllables">Edit yours</a>
                   {:else if $syllablesAvailable}
                     <a class="underline ml-1" href="/account#syllables">Use your own syllables</a>
                   {/if}
@@ -6840,16 +6834,8 @@
                   class="sr-tok {showRhythmSyllables && syllableSystemId === system.id ? 'sr-on' : ''}"
                   on:click={() => setRhythmSyllables(showRhythmSyllables && syllableSystemId === system.id ? 'off' : system.id)}
                   aria-pressed={showRhythmSyllables && syllableSystemId === system.id}
-                >{system.label}</button>
+                >{syllableLabel(system, $mySyllables)}</button>
               {/each}
-              {#if $mySyllables}
-                <button
-                  class="sr-tok {showRhythmSyllables && syllableSystemId === CUSTOM_SYLLABLE_ID ? 'sr-on' : ''}"
-                  on:click={() => setRhythmSyllables(showRhythmSyllables && syllableSystemId === CUSTOM_SYLLABLE_ID ? 'off' : CUSTOM_SYLLABLE_ID)}
-                  aria-pressed={showRhythmSyllables && syllableSystemId === CUSTOM_SYLLABLE_ID}
-                  title="Your own syllables, from your account"
-                >Mine</button>
-              {/if}
             {:else}
               {#each lyricSystems as [value, label]}
                 <button

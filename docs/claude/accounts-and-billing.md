@@ -52,6 +52,30 @@ offered as "Mine" on the Unison page. The set is plain data
 `customSyllables` beside `syllableSystemId: "custom"`, and turned into a system
 by `customSyllableSystem`. An open Unison page asks for the set again when it comes back into view (`loadMySyllables(true)` on visibilitychange, 5 November 2026), so a set changed on `/account` in another tab reaches it and redraws an exercise in "Mine". Its first template must equal built-in Kodály figure
 for figure - `tests/unit/custom-syllables.test.ts` holds it to that.
+Two tabs, Syllables and Counting, and no more "Mine" (3 December 2026, from a
+teacher's feedback asking for 1-and, 2-and; Blaine: "a tab for making changes
+to kodaly syllables and one to counting syllables", then "syllables would be
+better" and "we are getting rid of Mine"). A teacher keeps either or both:
+`SyllablePrefs` = `{ syllables?, counting? }` (`checkSyllablePrefs`,
+`prefsSetFor` in rhythm-syllables.ts). The Unison page's Kodály and Counting
+buttons each read the teacher's own set when there is one; Kodály's button
+reads "Syllables" once a teacher has their own (it may be Takadimi or words of
+their own). `syllableSystemId: "custom"` (what Mine was, still in old links and
+saved settings) opens on the Syllables button. Stored in the same
+`rhythmSyllables` field: a bare set while a teacher has only Syllables (the old
+shape, so a set saved on dev still reads on Production, which shares the
+database), the pair once they have Counting; a bare set reads as their
+Syllables. The Counting tab saves `kind: "counting"`: every note on a beat says
+the beat's number; the teacher types the other sixteenths under a drawn figure
+(four for simple meter, six for compound, so the sixteenth after a dotted
+eighth has its own box), and picks held notes (`holdCount` for 1_(2), a word
+per held beat, or just the number) and rests (`restCount` for (1), or a word).
+Figures are never named whole in it. `countingTemplate` is built-in Counting
+as a set, held figure for figure to Counting by
+`tests/unit/custom-syllables.test.ts`. (A first try that same day, a "beat
+number on the beat" checkbox on the Kodály set, was replaced before it reached
+main.) Students still read the built-in systems: a teacher's sets reach only
+their own account (next step, not built).
 
 Educator accounts and students (`src/lib/server/students.ts`, rules in
 `src/lib/educator-policy.ts`, `roster.ts`, `join-code.ts`, `seats.ts`; tests in
