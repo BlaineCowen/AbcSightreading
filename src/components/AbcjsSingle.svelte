@@ -6706,7 +6706,7 @@
                   {#each selectedRhythms as rhythm (rhythm.name)}
                     <fieldset class="flex flex-wrap items-center gap-2 border-0 p-0 m-0">
                       <legend class="sr-only">{rhythmLabel(rhythm.name)}</legend>
-                      <span class="sr-tok-sq px-2 py-1 h-10 w-24 flex items-center justify-center pointer-events-none" aria-hidden="true">
+                      <span class="sr-tok-sq px-2 py-1 h-12 w-28 flex items-center justify-center pointer-events-none" aria-hidden="true">
                         {#await rhythmSvgs[rhythm.name]}
                           <span class="text-xs">…</span>
                         {:then svg}
