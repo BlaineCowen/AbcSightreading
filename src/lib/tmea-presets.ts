@@ -62,6 +62,14 @@ export interface TmeaLevel {
 }
 
 /**
+ * Level IV's fi and si are allowed, not drilled: one exercise in three
+ * carries one of them, once (generateUnison `alteredDraw`). None of the twelve
+ * past Area melodies has an accidental; uncapped, the generator's drill
+ * setting wrote about four an exercise (Blaine, 10 December 2026).
+ */
+export const TMEA_ALTERED_DRAW = { chance: 1 / 3, max: 1 } as const;
+
+/**
  * Rhythm figures turned up or down by name (rhythm-generation weightBias).
  * The eighth rest and eighth came as often as a plain eighth pair, about four
  * an exercise; the dotted figures are what the rounds test.
@@ -280,6 +288,7 @@ export function tmeaGenerationParams(l: TmeaLevel, opts: { key: string; meter: s
     // A sung line's beat flow, as the page sends it (line-proportions.ts).
     beatFlow: true,
     accidentalsFollowStep: true,
+    ...(l.sharpDegrees.length ? { alteredDraw: TMEA_ALTERED_DRAW } : {}),
     dynamics: [],
     partsObject: { numofParts: 1, parts: { Unison: { order: 0, smallName: "U" } } },
   };

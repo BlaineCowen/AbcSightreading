@@ -566,6 +566,23 @@ sixteenth beyond a 3rd (about 64% steps, 31% 3rds), every exercise still
 generates, sweep and check-tmea clean. A sixteenth rest does not cap the note
 after it.
 
+### Level IV's fi and si: allowed, not drilled (10 December 2026)
+
+Blaine: Level IV "so difficult, so many accidentals". The chart allows fi
+and si at Level IV, but none of the twelve past Area melodies (2014-2024,
+TMEA's PastAreaSightreading20142024.pdf, checked page by page) has an
+accidental. The generator treated them as a drill (`chromaticCap`, one
+altered note in eight, chords reached for at x8, sung 3 times in 4): 4.2 an
+exercise, never under 2, 14% of notes. Now `TMEA_ALTERED_DRAW` (tmea-presets,
+sent by `tmeaGenerationParams` and the page) is generateUnison's
+`alteredDraw: { chance: 1/3, max: 1 }`: `createNewSr` keeps one of the
+selected altered degrees in a third of exercises and none otherwise, caps it
+at `alteredMax` (`chromatic.max` in the chord walk), and retries an attempt
+with more (the `missingFrom` shortfall). After, 640 exercises over the four
+parts: 0 or 1 an exercise, about a third with one, each resolving. The
+ladder, courses, NYSSMA and free settings send no `alteredDraw` and are
+unchanged.
+
 ### Showing the middle of the 4/4 bar (10 December 2026)
 
 Blaine: ti ta ti from beat 2 printed 8 4 8, the quarter hiding beat 3; it

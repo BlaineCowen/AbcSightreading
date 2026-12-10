@@ -148,7 +148,7 @@
     readShortSkipParams, eighthsFrom, capsFor, MAX_SKIP_RANGE,
   } from "../lib/short-note-skips";
   import { nyssmaById, nyssmaVoiceLevels, type NyssmaLevel } from "../lib/nyssma-presets";
-  import { TMEA_CENTER_PULL, TMEA_INTERVAL_WEIGHTS, TMEA_LEVELS, TMEA_RHYTHM_BIAS, TMEA_SHORT_CAPS, TMEA_TIE_BIAS, drawTmeaMeter, tmeaLevelOf, tmeaMeasures, tmeaPartLevel, tmeaSkips, type TmeaPart } from "../lib/tmea-presets";
+  import { TMEA_CENTER_PULL, TMEA_INTERVAL_WEIGHTS, TMEA_LEVELS, TMEA_RHYTHM_BIAS, TMEA_ALTERED_DRAW, TMEA_SHORT_CAPS, TMEA_TIE_BIAS, drawTmeaMeter, tmeaLevelOf, tmeaMeasures, tmeaPartLevel, tmeaSkips, type TmeaPart } from "../lib/tmea-presets";
   import { courseFocus, ladderFocus, rhythmFrequencyFrom, rhythmFrequencyFromParam, rhythmFrequencyParam, unisonProportions, type RhythmFrequency } from "../lib/line-proportions";
   import { ladder, ladderById, rangeForSpan, rangeForStep, stepHref, stepLabel, STEP_PARAM, type LadderStep } from "../lib/ladder";
   import {
@@ -3452,6 +3452,8 @@
       tieBias: activeTmea ? TMEA_TIE_BIAS : undefined,
       centerPull: activeTmea ? TMEA_CENTER_PULL : undefined,
       ...(activeTmea ? { intervalWeights: TMEA_INTERVAL_WEIGHTS } : {}),
+      // Level IV's fi and si: one exercise in three, once (tmea-presets TMEA_ALTERED_DRAW).
+      ...(activeTmea?.sharpDegrees.length ? { alteredDraw: TMEA_ALTERED_DRAW } : {}),
       endByStep: !!activeTmea,
       // A NYSSMA or TMEA level ends on do, with or without a progression (generateUnison endOnDo).
       endOnDo: !!activeNyssmaId || !!activeTmea,

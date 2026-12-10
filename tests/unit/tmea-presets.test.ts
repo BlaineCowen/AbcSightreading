@@ -73,3 +73,20 @@ test("a level is one preset for every part; the first form's per-part ids still 
   expect(itemForKey("tmea:tmea-voice-2", [])?.label).toBe("TMEA All-State Level II");
   expect(itemForKey("tmea:tmea-voice-2-alto", [])?.label).toBe("TMEA All-State Level II · Alto");
 });
+
+test("Level IV's fi and si are allowed, not drilled: at most one an exercise, in about a third of them", () => {
+  // None of the twelve past Area melodies has an accidental (Blaine, 10 December 2026).
+  const l = tmeaPartLevel(4, "Soprano");
+  let withOne = 0;
+  const runs = 60;
+  for (let i = 0; i < runs; i++) {
+    const abc = String(createNewSr(tmeaGenerationParams(l, { key: "G", meter: "4/4" }))[0]);
+    const w = abc.split("\n").find((x) => x.startsWith("w:")) ?? "";
+    const syl = w.slice(2).trim().split(/\s+/).filter((x) => x && x !== "_");
+    const altered = syl.filter((x, k) => /^(fi|si)$/.test(x) && syl[k - 1] !== x).length;
+    expect(altered).toBeLessThanOrEqual(1);
+    if (altered) withOne++;
+  }
+  expect(withOne).toBeGreaterThan(runs * 0.1);
+  expect(withOne).toBeLessThan(runs * 0.6);
+}, 60_000);

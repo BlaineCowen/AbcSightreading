@@ -472,7 +472,7 @@ function generateChordProgression(
    * carries one of these makes that degree a legal note - altered - even when
    * its natural form is not selected. See `usable`.
    */
-  chromatic: { sharps: Set<number>; flats: Set<number> } = {
+  chromatic: { sharps: Set<number>; flats: Set<number>; max?: number } = {
     sharps: new Set(),
     flats: new Set(),
   },
@@ -543,7 +543,8 @@ function generateChordProgression(
    * which also steers the chord choice, since a chord whose only singable note
    * is the altered one (V/V over 1, 3 and 5) is then unreachable.
    */
-  const chromaticCap = () => Math.max(2, Math.round(randNoteLengths.length / 8));
+  const chromaticCap = () =>
+    chromatic.max !== undefined ? chromatic.max : Math.max(2, Math.round(randNoteLengths.length / 8));
   const chromaticSoFar = () =>
     chordProgression.filter((c, k) => isChromaticIn(c?.chord, bassNoteArray[k])).length;
   /**
@@ -2724,6 +2725,7 @@ const BORROWED_MINOR_TONIC: Chord = {
 export function createNewSr(params: any) {
   // The proportions arrive straight from /api/generate: finite and bounded, or dropped.
   if (params && typeof params === "object") cleanProportionParams(params);
+  if (params && typeof params === "object") params = drawAltered(params);
   const wantSharps = new Set<number>(
     Array.from(params?.selectedSharpDegrees ?? []).map((d: any) => (Number(d) - 1) % 12)
   );
@@ -2747,12 +2749,14 @@ export function createNewSr(params: any) {
     const keyObject = keySignatures[score.key ?? "C"];
     const seen = { sharp: new Set<number>(), flat: new Set<number>() };
     let unresolved = 0;
+    let altered = 0;
     for (const part of Object.values(score.partsObject.parts)) {
       const notes = part.chordNoteObject.filter((n) => !n.rhythm?.rest);
       notes.forEach((n, k) => {
         const kind = alterationOfName(n, keyObject);
         if (!kind) return;
         seen[kind].add(n.degree);
+        if (notes[k - 1]?.pitchValue !== n.pitchValue) altered++;
         let j = k + 1;
         while (notes[j] && notes[j].pitchValue === n.pitchValue) j++;
         if (notes[j] && notes[j].pitchValue - n.pitchValue !== (kind === "sharp" ? 1 : -1)) {
@@ -2763,7 +2767,9 @@ export function createNewSr(params: any) {
     return (
       [...wantSharps].filter((d) => !seen.sharp.has(d)).length +
       [...wantFlats].filter((d) => !seen.flat.has(d)).length +
-      unresolved
+      unresolved +
+      // More than `alteredMax` (alteredDraw) is short the other way.
+      (typeof params.alteredMax === "number" ? Math.max(0, altered - params.alteredMax) : 0)
     );
   };
   let best: any = null;
@@ -2783,6 +2789,31 @@ export function createNewSr(params: any) {
   }
   if (best) return best;
   throw lastError;
+}
+
+/**
+ * `alteredDraw: { chance, max }`: the selected altered notes are allowed, not
+ * drilled. Each exercise carries one of them (drawn) with probability
+ * `chance`, at most `max` times, and none otherwise. TMEA Level IV: the chart
+ * allows fi and si, and none of the twelve past Area melodies (2014-2024) has
+ * an accidental (Blaine, 10 December 2026).
+ */
+function drawAltered(params: any, random: () => number = Math.random): any {
+  const d = params.alteredDraw;
+  if (!d || typeof d !== "object") return params;
+  const chance = Number.isFinite(d.chance) ? Math.min(1, Math.max(0, d.chance)) : 1;
+  const max = Number.isFinite(d.max) ? Math.max(1, Math.round(d.max)) : 1;
+  const sharps = Array.from(params.selectedSharpDegrees ?? []).map((v) => ({ kind: "sharp" as const, v }));
+  const flats = Array.from(params.selectedFlatDegrees ?? []).map((v) => ({ kind: "flat" as const, v }));
+  const all = [...sharps, ...flats];
+  const out = { ...params, alteredDraw: undefined, selectedSharpDegrees: [], selectedFlatDegrees: [] };
+  if (!all.length || random() >= chance) return out;
+  const pick = all[Math.floor(random() * all.length)];
+  return {
+    ...out,
+    alteredMax: max,
+    [pick.kind === "sharp" ? "selectedSharpDegrees" : "selectedFlatDegrees"]: [pick.v],
+  };
 }
 
 /** Rhythms tried for a line over a chord progression before the older walk writes it. */
@@ -3248,7 +3279,11 @@ function createNewSrOnce(params: any) {
         shortCaps,
         rhythm,
         params.accidentalsFollowStep,
-        { sharps: sharpScaleDegrees, flats: flatScaleDegrees },
+        {
+          sharps: sharpScaleDegrees,
+          flats: flatScaleDegrees,
+          ...(typeof params.alteredMax === "number" ? { max: params.alteredMax } : {}),
+        },
         params.restHoldsLine === true,
         params.endOnDo === true,
         typeof params.centerPull === "number" ? params.centerPull : 0,
