@@ -2328,9 +2328,23 @@ function createConcatString(
         while (lengthLeft > 0) {
           segments++;
           const roomInMeasure = params.timeSig.tsPerMeasure - tsCount;
-          const segment = compound
+          let segment = compound
             ? writableCompoundLength(Math.min(lengthLeft, roomInMeasure))
             : Math.min(lengthLeft, roomInMeasure);
+          // 4/4 shows the middle of the bar: a note that starts off the beat
+          // and runs past beat 3 is tied there (Gould, Behind Bars). Ti ta ti
+          // from beat 2 reads 8 8~8 8, beamed per beat, not 8 4 8 (Blaine,
+          // 10 December 2026). One that starts on a beat (q h q) stays whole.
+          const half = params.timeSig.tsPerMeasure / 2;
+          if (
+            !compound &&
+            params.timeSig.tsPerMeasure === 4 * beatUnits &&
+            tsCount % beatUnits !== 0 &&
+            tsCount < half &&
+            tsCount + segment > half
+          ) {
+            segment = half - tsCount;
+          }
           const isFinalSegment = segment === lengthLeft;
 
           if (isAttack && syllable) measureString += `"_${syllable}"`;
@@ -2342,7 +2356,9 @@ function createConcatString(
             // Rests are not tied; a split rest is just two rests.
             measureString += `z${segment} `;
           } else {
-            measureString += `${processedNoteName}${segment}`;
+            // A tie inside the bar: the accidental already stands, so it is not printed twice.
+            const inBarTie = !isAttack && tsCount !== 0;
+            measureString += `${inBarTie ? processedNoteName.replace(/^[_^=]+/, "") : processedNoteName}${segment}`;
             if (!isFinalSegment) measureString += "-";
           }
 

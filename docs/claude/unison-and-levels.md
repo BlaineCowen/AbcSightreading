@@ -566,6 +566,19 @@ sixteenth beyond a 3rd (about 64% steps, 31% 3rds), every exercise still
 generates, sweep and check-tmea clean. A sixteenth rest does not cap the note
 after it.
 
+### Showing the middle of the 4/4 bar (10 December 2026)
+
+Blaine: ti ta ti from beat 2 printed 8 4 8, the quarter hiding beat 3; it
+should read 8 8~8 8. The engraving rule (Gould, Behind Bars): in 4/4 the
+middle of the bar stays visible, so a note that starts off the beat and
+runs past beat 3 is tied there. `createConcatString` splits it at the half
+bar (the same loop that ties across barlines, so the w: line and rhythm
+syllables already skip the tied half), and the tie inside the bar does not
+print its accidental again. Notes that start on a beat stay whole (q h q is
+accepted), and 2/4, 3/4 and 6/8 are untouched. Unison writer only: the
+choral and piano writers do not have it yet. 200 TMEA IV exercises: 0
+off-beat notes cross beat 3.
+
 ### Natural proportions and How often (4 December 2026)
 
 Every Unison line now asks for real sight-reading's proportions
