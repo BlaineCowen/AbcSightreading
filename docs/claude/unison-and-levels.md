@@ -553,6 +553,19 @@ NYSSMA param builders set it. Off by default, so the regression snapshots,
 choral and piano are untouched. Not yet in 6/8 (compound-rhythm.ts has its
 own writer).
 
+**Pitches around sixteenths.** Blaine, the same day: "lots of leaps following
+16th notes". With Max 8th / 16th skip linked to Max skip (the free page's
+default) a quarter of the moves onto, inside or off a sixteenth were a 4th or
+more (free settings, 160 exercises: off a sixteenth 2nd 48%, 3rd 22%, 4th
+12%, 5th 10%, 6th+ 4%). The past TMEA Area melodies approach a sixteenth by
+step and leave it by a 2nd or 3rd (one 5th in six). So sung lines carry
+`ShortCaps.aroundSixteenth: 2` (generateUnison, when `beatFlow`): `figureCap`
+holds any move onto or off a sixteenth, inside a figure or across its edges,
+to a 3rd, and Max 16th skip still caps it tighter. After: no move touching a
+sixteenth beyond a 3rd (about 64% steps, 31% 3rds), every exercise still
+generates, sweep and check-tmea clean. A sixteenth rest does not cap the note
+after it.
+
 ### Natural proportions and How often (4 December 2026)
 
 Every Unison line now asks for real sight-reading's proportions

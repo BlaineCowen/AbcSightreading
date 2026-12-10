@@ -3004,7 +3004,9 @@ function createNewSrOnce(params: any) {
     ) {
       throw new Error(NO_LANDING_MESSAGE);
     }
-    const shortCaps = shortCapsFrom(params);
+    // Sung lines step through sixteenths: a 3rd at most onto or off one.
+    const shortCaps: ShortCaps =
+      params.beatFlow === true ? { ...shortCapsFrom(params), aroundSixteenth: 2 } : shortCapsFrom(params);
     var level = params.level;
     var timeSig = params.timeSig;
     var bpm = params.bpm;

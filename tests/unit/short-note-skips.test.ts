@@ -13,6 +13,31 @@ import {
 const figure = (lengths: number[], over: Record<string, unknown> = {}) =>
   lengths.map((totalValue, k) => ({ totalValue, isPatternNote: lengths.length > 1, isPatternStart: k === 0, ...over }));
 
+describe("figureCap with aroundSixteenth (sung lines)", () => {
+  const caps = { eighth: Infinity, sixteenth: Infinity, aroundSixteenth: 2 };
+
+  test("onto, inside and off a sixteenth figure: a 3rd at most", () => {
+    // quarter, four sixteenths, quarter
+    const r = [...figure([8]), ...figure([2, 2, 2, 2]), ...figure([8])];
+    expect([1, 2, 3, 4, 5].map((i) => figureCap(i, r, caps))).toEqual([2, 2, 2, 2, 2]);
+  });
+
+  test("dotted eighth-sixteenth: onto the sixteenth and off it", () => {
+    const r = [...figure([8]), ...figure([6, 2]), ...figure([8])];
+    expect([1, 2, 3].map((i) => figureCap(i, r, caps))).toEqual([Infinity, 2, 2]);
+  });
+
+  test("the tighter of the two caps wins, and quarters and eighths are free", () => {
+    expect(figureCap(1, figure([2, 2]), { ...caps, sixteenth: 1 })).toBe(1);
+    expect(figureCap(1, [...figure([8]), ...figure([4, 4])], caps)).toBe(Infinity);
+  });
+
+  test("a sixteenth rest does not cap the note after it", () => {
+    const r = [...figure([2], { rest: true }), ...figure([8])];
+    expect(figureCap(1, r, caps)).toBe(Infinity);
+  });
+});
+
 describe("figureCap: which cap governs the move into note i", () => {
   const caps = { eighth: 2, sixteenth: 1 };
 
