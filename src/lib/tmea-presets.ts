@@ -27,7 +27,6 @@
  * Tied notes were off until then (Blaine, October: never seen in an audition).
  */
 import { ALL_LAND_ON, policyFor, type SkipSettings } from "./skip-settings";
-import { capsFor } from "./short-note-skips";
 import { meterKindOf, timeSignatureFor } from "./meter";
 import { selectableCompoundRhythms, selectableRhythms } from "./selectable-rhythms";
 
@@ -87,6 +86,15 @@ export const TMEA_RHYTHM_BIAS: Record<string, number> = {
  * a third 27%, a fourth 15%, a fifth 6%, a sixth 4%, and never further.
  */
 export const TMEA_INTERVAL_WEIGHTS = [0.3, 1, 0.8, 0.5, 0.25, 0.15, 0.02, 0.02];
+
+/**
+ * The largest move inside a short-note figure (generateUnison maxEighthSkip,
+ * maxSixteenthSkip; diatonic, 1 a step). In the past Area melodies two eighths
+ * in one beat move a step 28 times, a third 8, a fourth 4, never further, and
+ * every sixteenth steps. Before this (10 December 2026) a pair could leap a
+ * sixth or a seventh, which reads as hard as anything in the round.
+ */
+export const TMEA_SHORT_CAPS = { maxEighthSkip: 3, maxSixteenthSkip: 1 } as const;
 
 /** With ties on (Level III on), how much likelier a note that runs over the barline is (generateUnison tieBias). */
 export const TMEA_TIE_BIAS = 2;
@@ -253,7 +261,7 @@ export function tmeaGenerationParams(l: TmeaLevel, opts: { key: string; meter: s
     restHoldsLine: true,
     // Every exercise ends on do, as every one in TMEA's examples does (Blaine, 8 October 2026).
     endOnDo: true,
-    ...capsFor({ onePitch: false }),
+    ...TMEA_SHORT_CAPS,
     accidentalsFollowStep: true,
     dynamics: [],
     partsObject: { numofParts: 1, parts: { Unison: { order: 0, smallName: "U" } } },

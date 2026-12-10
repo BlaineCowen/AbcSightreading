@@ -467,6 +467,17 @@ the half-way cadence). Still apart: 3.1 notes a bar to their 3.6, ti 14% of
 notes to their 8%, mi 10% to 16%. The past melodies have no fi or si (the
 2025 chart added them at Level IV).
 
+Inside a beat (10 December 2026, from Blaine: an eighth pair leaping a sixth
+then skipping on read as too hard): in the past melodies two eighths in one
+beat move a step 24 times, a third 6, a fourth 2, never further, and every
+sixteenth steps. Ours let a pair leap anywhere (24 moves of a fifth or more
+in 80 Level IV exercises). `TMEA_SHORT_CAPS` (generateUnison
+`maxEighthSkip: 3`, `maxSixteenthSkip: 1`, the page sends them in place of
+`capsFor` while a TMEA level is on) caps the move inside a short-note figure:
+now none past a fourth. The move from one figure's last eighth onto the next
+figure's first note still follows Max skip (13 of a fifth or more in 80; the
+past melodies have 8 such moves, none past a fourth).
+
 A teacher picks one of four levels (`TMEA_LEVELS`, ids `tmea-voice-1` to
 `-4`, the class check mark `tmea:tmea-voice-2`); the part is the one on
 Reading as (a plain voice: bass clef the Bass, else the Soprano), and the

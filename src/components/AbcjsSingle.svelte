@@ -148,7 +148,7 @@
     readShortSkipParams, eighthsFrom, capsFor, MAX_SKIP_RANGE,
   } from "../lib/short-note-skips";
   import { nyssmaById, nyssmaVoiceLevels, type NyssmaLevel } from "../lib/nyssma-presets";
-  import { TMEA_CENTER_PULL, TMEA_INTERVAL_WEIGHTS, TMEA_LEVELS, TMEA_RHYTHM_BIAS, TMEA_TIE_BIAS, tmeaLevelOf, tmeaMeasures, tmeaPartLevel, tmeaSkips, type TmeaPart } from "../lib/tmea-presets";
+  import { TMEA_CENTER_PULL, TMEA_INTERVAL_WEIGHTS, TMEA_LEVELS, TMEA_RHYTHM_BIAS, TMEA_SHORT_CAPS, TMEA_TIE_BIAS, tmeaLevelOf, tmeaMeasures, tmeaPartLevel, tmeaSkips, type TmeaPart } from "../lib/tmea-presets";
   import { courseFocus, ladderFocus, rhythmFrequencyFrom, rhythmFrequencyFromParam, rhythmFrequencyParam, unisonProportions, type RhythmFrequency } from "../lib/line-proportions";
   import { ladder, ladderById, rangeForSpan, rangeForStep, stepHref, stepLabel, STEP_PARAM, type LadderStep } from "../lib/ladder";
   import {
@@ -3481,7 +3481,8 @@
       allowTiesAcrossBarline,
       progressions,
       // Eighth pairs on one pitch, or no cap: Skips between rules short notes.
-      ...capsFor({ onePitch: eighthPairsOnePitch }),
+      // A TMEA level keeps eighth pairs within a 4th and sixteenths to steps, as the past rounds do.
+      ...(activeTmea ? TMEA_SHORT_CAPS : capsFor({ onePitch: eighthPairsOnePitch })),
       accidentalsFollowStep: accidentalsFollowStep,
       dynamics: rhythmOnly ? [] : dynamicsSet,
       partsObject: {
