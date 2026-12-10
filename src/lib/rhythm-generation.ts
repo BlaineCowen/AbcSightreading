@@ -72,7 +72,114 @@ export type RhythmOptions = {
    * drawn for the breath even when none are selected; see interiorCadenceFigure.
    */
   breathRests?: boolean;
+  /**
+   * Weigh each figure by the beats before it, as sung melodies go (see
+   * flowWeight below; 10 December 2026). Off unless asked, so every other
+   * writer's draws stay as they were.
+   */
+  beatFlow?: boolean;
 };
+
+/**
+ * How a sung line moves beat to beat, measured on the twelve past TMEA Area
+ * melodies and Blaine's eight reference pieces (notes/reference-pieces):
+ * - after a dotted eighth and sixteenth comes a beat note, a quarter or longer
+ *   (6 of 6; a free Unison line had it 61% of the time);
+ * - an off-beat entry after an eighth rest follows an easy beat, a note held
+ *   through it (Blaine: "8th rest is fine when it's preceded by something easier");
+ * - busy beats (eighths, sixteenths, an eighth rest) come one at a time: runs
+ *   of three or more are about 3% of their runs, 14% of a free Unison line's.
+ * Soft weights, never bans: a small selection must still fill its bars.
+ */
+const FLOW = {
+  /** Anything but a beat note after a figure that ends on a sixteenth. */
+  afterSixteenth: 0.05,
+  /** An eighth rest and eighth after a beat that was not an easy one. */
+  restEntryAfterBusy: 0.08,
+  /** A busy beat right after an eighth rest and eighth. */
+  busyAfterRestEntry: 0.3,
+  /** A busy beat right after the eighth of a dotted quarter and eighth. */
+  busyAfterHeldEighth: 0.5,
+  /** A busy beat after two busy beats, and after three or more. */
+  busyRunOf2: 0.15,
+  busyRunOf3: 0.03,
+  /**
+   * The other side: a busy figure where it reads well (after an easy beat,
+   * no busy beat before it) is that much likelier, and an eighth rest entry
+   * more again, so each figure still comes about as often as before, only in
+   * better places (scripts/check-proportions.ts FLOW_ONLY=1).
+   */
+  busyAfterEasy: 1.5,
+  /** A sixteenth figure: it needs a beat note after it, so fewer places take one. */
+  sixteenthAfterEasy: 3.2,
+  restEntryAfterEasy: 2.5,
+} as const;
+
+type BeatKind = "beat" | "held" | "rest" | "busy" | "restEntry" | "heldEntry";
+
+/** What a beat is, from the notes that start in it (offset, length, rest), in 32nds. */
+function beatKind(onsets: { at: number; len: number; rest: boolean }[], beatUnit: number): BeatKind {
+  if (onsets.length === 0) return "held";
+  const first = onsets[0];
+  if (first.at !== 0) return "heldEntry";
+  if (first.rest) return onsets.length === 1 && first.len >= beatUnit ? "rest" : "restEntry";
+  return onsets.length === 1 && first.len >= beatUnit ? "beat" : "busy";
+}
+
+const isBusy = (k: BeatKind) => k === "busy" || k === "restEntry";
+
+/** A figure's first beat, as beatKind sees it. */
+function firstBeatOf(r: Rhythm, beatUnit: number): BeatKind {
+  const onsets: { at: number; len: number; rest: boolean }[] = [];
+  let at = 0;
+  for (const v of r.abcValue) {
+    if (at >= beatUnit) break;
+    onsets.push({ at, len: abcDuration(v), rest: isRestValue(v) });
+    at += abcDuration(v);
+  }
+  return beatKind(onsets, beatUnit);
+}
+
+/**
+ * The flow weight for figure `r` starting at `currentBeat`, after `placed`
+ * (the notes so far, in order). 1 off a beat boundary.
+ */
+function flowWeight(r: Rhythm, placed: readonly { totalValue: number; rest?: boolean }[], currentBeat: number, beatUnit: number): number {
+  if (currentBeat % beatUnit !== 0 || placed.length === 0) return 1;
+  // The last four beats, read back from the notes placed.
+  const kinds: BeatKind[] = [];
+  const onsetsByBeat = new Map<number, { at: number; len: number; rest: boolean }[]>();
+  const firstBeat = currentBeat / beatUnit - 4;
+  let pos = currentBeat;
+  for (let i = placed.length - 1; i >= 0 && pos > firstBeat * beatUnit; i--) {
+    pos -= placed[i].totalValue;
+    const b = Math.floor(pos / beatUnit);
+    if (!onsetsByBeat.has(b)) onsetsByBeat.set(b, []);
+    onsetsByBeat.get(b)!.unshift({ at: pos - b * beatUnit, len: placed[i].totalValue, rest: placed[i].rest === true });
+  }
+  for (let b = currentBeat / beatUnit - 1; b >= Math.max(0, firstBeat); b--) kinds.push(beatKind(onsetsByBeat.get(b) ?? [], beatUnit));
+  const prev = kinds[0];
+  let run = 0;
+  while (run < kinds.length && isBusy(kinds[run])) run++;
+
+  const next = firstBeatOf(r, beatUnit);
+  let w = 1;
+  const last = placed[placed.length - 1];
+  if (!last.rest && last.totalValue <= beatUnit / 4 && next !== "beat") w *= FLOW.afterSixteenth;
+  const easy = prev === "beat" || prev === "held";
+  if (next === "restEntry") w *= easy ? FLOW.restEntryAfterEasy : FLOW.restEntryAfterBusy;
+  if (isBusy(next) && easy && run === 0) {
+    w *= r.abcValue.some((v) => !isRestValue(v) && abcDuration(v) <= beatUnit / 4) ? FLOW.sixteenthAfterEasy : FLOW.busyAfterEasy;
+  }
+  if (isBusy(next)) {
+    if (prev === "restEntry") w *= FLOW.busyAfterRestEntry;
+    else if (prev === "heldEntry") w *= FLOW.busyAfterHeldEighth;
+    if (run >= 3) w *= FLOW.busyRunOf3;
+    else if (run === 2) w *= FLOW.busyRunOf2;
+  }
+  return w;
+}
+
 
 /** The shortest note inside a figure, in 32nd units. */
 function shortestNoteIn(rhythm: Rhythm): number {
@@ -589,7 +696,8 @@ export function generateRandomRhythm(
         // Never zero: a rhythm turned all the way down still has to be
         // placeable, or a selection of nothing else has no way to fill a bar.
         const biased = Math.max(0.001, bias);
-        return variety * r.weight * phrasePenaltyFor(r, currentBeat) * speed * biased;
+        const flow = options.beatFlow && timeSig.tsPerMeasure >= BEAT_UNIT ? flowWeight(r, result, currentBeat, BEAT_UNIT) : 1;
+        return variety * r.weight * phrasePenaltyFor(r, currentBeat) * speed * biased * flow;
       });
       const totalWeight = weights.reduce((a, b) => a + b, 0);
       let random = Math.random() * totalWeight;

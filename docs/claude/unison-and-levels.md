@@ -518,6 +518,41 @@ check-tmea, the Unison sweep and the regression snapshots unchanged. Share
 links also refused the tenor's `treble-8` clef (`UNISON_CLEFS`), so a TMEA
 Tenor link never opened; it is allowed now.
 
+### Beat flow (10 December 2026)
+
+Blaine: the rhythms "feel so random", awkward for singers (two eighths, a
+dotted eighth and sixteenth, an eighth rest and eighth, then a quarter, all
+in one bar). Each figure was drawn with no look at the beats before it.
+Measured beat by beat (scratch script `beats.py`: each beat a beat note,
+held, a rest, busy, an entry after an eighth rest, or the eighth after a
+dotted quarter) on the twelve past TMEA Area melodies and the top voice of
+the eight reference pieces, against 80 free-settings Unison lines:
+
+| | past and reference | free before | free after |
+|---|---|---|---|
+| a beat note after a dotted eighth and sixteenth | 6 of 6 | 61% | 95% |
+| an eighth rest entry after an easy beat (a beat note or held) | all | 40% | all |
+| busy-beat runs of 3 or more | 1 to 7% | 14% | 2% |
+
+`beatFlow` (generateUnison param, `RhythmOptions.beatFlow`, simple meter
+only) multiplies each candidate figure by `flowWeight` in
+rhythm-generation.ts, read from the notes already placed: anything but a
+beat note after a sixteenth x0.05; an eighth rest entry after a busy beat
+x0.08; a busy beat after an eighth rest entry x0.3, after a dotted quarter's
+eighth x0.5, after two busy beats x0.15, after three x0.03. And the other
+side, so each figure still comes about as often, only in better places: a
+busy figure after an easy beat x1.5, a sixteenth figure x3.2, an eighth rest
+entry x2.5. With the flow alone (`check-proportions.ts FLOW_ONLY=1`, every
+ladder and course step, 200 draws) every figure is within about 10% of its
+rate before (dotted quarter and eighth -11%, eighth quarter eighth +17%) and
+no step's new figure falls 20%.
+
+On for every sung line: `unisonProportions` returns `beatFlow: true` unless
+rhythm-only (a rhythm drill's figures are the lesson), and the TMEA and
+NYSSMA param builders set it. Off by default, so the regression snapshots,
+choral and piano are untouched. Not yet in 6/8 (compound-rhythm.ts has its
+own writer).
+
 ### Natural proportions and How often (4 December 2026)
 
 Every Unison line now asks for real sight-reading's proportions

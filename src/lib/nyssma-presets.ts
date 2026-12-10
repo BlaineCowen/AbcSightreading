@@ -160,6 +160,8 @@ export function nyssmaGenerationParams(
     allowTiesAcrossBarline: false,
     // No cap of their own: Skips between keeps eighths to steps, as the page does.
     ...capsFor({ onePitch: false }),
+    // A sung line's beat flow, as the page sends it (line-proportions.ts).
+    beatFlow: true,
     accidentalsFollowStep: true,
     // Without a progression (Level I only steps) the line still ends on do.
     endOnDo: true,

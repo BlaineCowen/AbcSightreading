@@ -277,6 +277,8 @@ export function tmeaGenerationParams(l: TmeaLevel, opts: { key: string; meter: s
     // Every exercise ends on do, as every one in TMEA's examples does (Blaine, 8 October 2026).
     endOnDo: true,
     ...TMEA_SHORT_CAPS,
+    // A sung line's beat flow, as the page sends it (line-proportions.ts).
+    beatFlow: true,
     accidentalsFollowStep: true,
     dynamics: [],
     partsObject: { numofParts: 1, parts: { Unison: { order: 0, smallName: "U" } } },

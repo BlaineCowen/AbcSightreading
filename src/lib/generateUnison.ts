@@ -3120,8 +3120,11 @@ function createNewSrOnce(params: any) {
           // tieBias: with ties on, a note that would run over the barline (and
           // be written tied) is that many times likelier; left to chance it
           // came once in seven TMEA exercises.
-          typeof params.restBias === "number" || params.rhythmBias || typeof params.tieBias === "number"
+          typeof params.restBias === "number" || params.rhythmBias || typeof params.tieBias === "number" || params.beatFlow === true
             ? {
+                // beatFlow: each figure weighed by the beats before it, as sung
+                // lines move (rhythm-generation.ts flowWeight, 10 December 2026).
+                ...(params.beatFlow === true ? { beatFlow: true } : {}),
                 // rhythmBias wins: the page works the course's restBias, a
                 // step's new figure and the reader's own choice into it
                 // (line-proportions.ts); restBias alone is the worksheets' and
