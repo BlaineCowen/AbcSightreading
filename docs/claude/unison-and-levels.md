@@ -478,6 +478,13 @@ now none past a fourth. The move from one figure's last eighth onto the next
 figure's first note still follows Max skip (13 of a fifth or more in 80; the
 past melodies have 8 such moves, none past a fourth).
 
+Meters (10 December 2026): ten of the twelve past melodies are 4/4, the two
+3/4 ones are examples, none is 2/4 or 6/8, but the levels drew their meters
+evenly (a quarter of Level III-IV in 6/8). `drawTmeaMeter` (weights
+`TMEA_METER_WEIGHTS`: 4/4 0.7, 3/4 0.2, 2/4 and 6/8 0.05, over the meters
+that are on) draws the page's and the worksheets' TMEA meter: Level III-IV
+70/20/5/5, Level I 93% 4/4. `check-tmea.ts` still walks every meter.
+
 A teacher picks one of four levels (`TMEA_LEVELS`, ids `tmea-voice-1` to
 `-4`, the class check mark `tmea:tmea-voice-2`); the part is the one on
 Reading as (a plain voice: bass clef the Bass, else the Soprano), and the

@@ -22,7 +22,7 @@
 import { courseFocus, unisonProportions } from "./line-proportions";
 import { createNewSr, assembleUnisonAbc, type UnisonScore } from "./generateUnison";
 import { nyssmaGenerationParams, nyssmaVoiceLevels, type NyssmaLevel } from "./nyssma-presets";
-import { tmeaGenerationParams, tmeaPartLevel, TMEA_PARTS, type TmeaPart } from "./tmea-presets";
+import { drawTmeaMeter, tmeaGenerationParams, tmeaPartLevel, TMEA_PARTS, type TmeaPart } from "./tmea-presets";
 import { uilPresets } from "./uil-presets";
 import { generateChoralExercise, renderChoral, type ChoralRenderInput } from "./generateChoral";
 import { presetVoicing, choralSelectable } from "./choral-voicings";
@@ -217,7 +217,7 @@ function nyssmaExercise(n: number, clef: "treble" | "bass"): WorksheetExercise {
 function tmeaExercise(n: number, part: TmeaPart): WorksheetExercise {
   const level = tmeaPartLevel(n as 1 | 2 | 3 | 4, part);
   const key = pick(level.keys);
-  const meter = pick(level.meters);
+  const meter = drawTmeaMeter(level.meters);
   const params = tmeaGenerationParams(level, { key, meter });
   const [, , score] = quietly(() => createNewSr(params as any)) as [string, unknown, UnisonScore];
   return unisonExercise(`TMEA All-State Level ${ROMAN[n - 1]} · ${part}`, key, meter, score);

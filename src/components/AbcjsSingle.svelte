@@ -148,7 +148,7 @@
     readShortSkipParams, eighthsFrom, capsFor, MAX_SKIP_RANGE,
   } from "../lib/short-note-skips";
   import { nyssmaById, nyssmaVoiceLevels, type NyssmaLevel } from "../lib/nyssma-presets";
-  import { TMEA_CENTER_PULL, TMEA_INTERVAL_WEIGHTS, TMEA_LEVELS, TMEA_RHYTHM_BIAS, TMEA_SHORT_CAPS, TMEA_TIE_BIAS, tmeaLevelOf, tmeaMeasures, tmeaPartLevel, tmeaSkips, type TmeaPart } from "../lib/tmea-presets";
+  import { TMEA_CENTER_PULL, TMEA_INTERVAL_WEIGHTS, TMEA_LEVELS, TMEA_RHYTHM_BIAS, TMEA_SHORT_CAPS, TMEA_TIE_BIAS, drawTmeaMeter, tmeaLevelOf, tmeaMeasures, tmeaPartLevel, tmeaSkips, type TmeaPart } from "../lib/tmea-presets";
   import { courseFocus, ladderFocus, rhythmFrequencyFrom, rhythmFrequencyFromParam, rhythmFrequencyParam, unisonProportions, type RhythmFrequency } from "../lib/line-proportions";
   import { ladder, ladderById, rangeForSpan, rangeForStep, stepHref, stepLabel, STEP_PARAM, type LadderStep } from "../lib/ladder";
   import {
@@ -3633,7 +3633,8 @@
       // Drawn into locals, and put on the page only once the exercise is: a
       // failed Generate leaves the key, meter and range of the one on screen.
       const drawnKey = drawFromPool([...selectedKeys]);
-      const drawnMeter = drawFromPool([...selectedTimeSignatures]);
+      // A TMEA level draws mostly 4/4, as the past Area rounds are (TMEA_METER_WEIGHTS).
+      const drawnMeter = activeTmea ? drawTmeaMeter([...selectedTimeSignatures]) : drawFromPool([...selectedTimeSignatures]);
       const drawnRange = (rangeSpan && placeSpan(rangeSpan, drawnKey, rangeAnchor, rangeLimit)) || selectedRange;
 
       // Validate rhythms first

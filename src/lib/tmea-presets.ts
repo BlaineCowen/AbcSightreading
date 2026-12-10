@@ -26,6 +26,7 @@
  * tie notes across the barline, as the chart allows ("tied note values").
  * Tied notes were off until then (Blaine, October: never seen in an audition).
  */
+import { drawWeighted } from "./unison-pools";
 import { ALL_LAND_ON, policyFor, type SkipSettings } from "./skip-settings";
 import { meterKindOf, timeSignatureFor } from "./meter";
 import { selectableCompoundRhythms, selectableRhythms } from "./selectable-rhythms";
@@ -86,6 +87,20 @@ export const TMEA_RHYTHM_BIAS: Record<string, number> = {
  * a third 27%, a fourth 15%, a fifth 6%, a sixth 4%, and never further.
  */
 export const TMEA_INTERVAL_WEIGHTS = [0.3, 1, 0.8, 0.5, 0.25, 0.15, 0.02, 0.02];
+
+/**
+ * How often each meter is drawn. The chart allows 2/4, 3/4 and 4/4, and 6/8
+ * from Level III, but ten of the twelve past Area melodies are in 4/4, the two
+ * 3/4 ones are examples, and none is in 2/4 or 6/8. Drawn evenly until 10
+ * December 2026, a quarter of Level III-IV exercises were 6/8 (Blaine: "I
+ * haven't seen one"). Now about 70% 4/4, 20% 3/4, 5% each 2/4 and 6/8, among
+ * the meters the level (or the teacher) has on.
+ */
+export const TMEA_METER_WEIGHTS: Readonly<Record<string, number>> = { "4/4": 0.7, "3/4": 0.2, "2/4": 0.05, "6/8": 0.05 };
+
+/** A TMEA exercise's meter, weighted toward the past rounds. */
+export const drawTmeaMeter = (pool: readonly string[], random: () => number = Math.random) =>
+  drawWeighted(pool, TMEA_METER_WEIGHTS, 0.05, random);
 
 /**
  * The largest move inside a short-note figure (generateUnison maxEighthSkip,
