@@ -1,4 +1,4 @@
-import { SampleBank } from "../tuner/click-sounds";
+import { SampleBank, type ClickSound } from "../tuner/click-sounds";
 import { scheduleClick } from "../playback-click";
 import { audio, playPiano, preloadPiano } from "../tools/tone";
 import { semiOf } from "./tune-path";
@@ -24,14 +24,33 @@ export const loadClicks = () => bank.load(gameAudio());
  * Clicks a beat apart from `start` (audio-clock seconds), beat 1 of each bar
  * accented. Returns them, so Stop can take back the ones to come.
  */
-export function bookClicks(o: { start: number; beats: number; beatSec: number; beatsPerBar: number; volume?: number }) {
+export function bookClicks(o: { start: number; beats: number; beatSec: number; beatsPerBar: number; volume?: number; sound?: ClickSound }) {
   const ctx = gameAudio();
   const out = ctx.createGain();
   out.gain.value = (o.volume ?? 0.6) * 2;
   out.connect(ctx.destination);
   const sources = Array.from({ length: o.beats }, (_, k) =>
-    scheduleClick(ctx, bank, out, o.start + k * o.beatSec, "quartz", k % o.beatsPerBar === 0 ? "downbeat" : "beat")
+    scheduleClick(ctx, bank, out, o.start + k * o.beatSec, o.sound ?? "quartz", k % o.beatsPerBar === 0 ? "downbeat" : "beat")
   );
+  return {
+    stop() {
+      for (const s of sources) try { s.stop(); } catch {}
+      setTimeout(() => out.disconnect(), 300);
+    },
+  };
+}
+
+/**
+ * The rhythm a game plays for the player to echo (Rhythm Echo): a woodblock
+ * hit at each time (audio-clock seconds), louder than the click under it so
+ * the two are never confused. Returns them, so a miss can take back the rest.
+ */
+export function bookHits(o: { times: number[]; volume?: number }) {
+  const ctx = gameAudio();
+  const out = ctx.createGain();
+  out.gain.value = (o.volume ?? 1) * 2;
+  out.connect(ctx.destination);
+  const sources = o.times.map((t) => scheduleClick(ctx, bank, out, t, "block", "downbeat"));
   return {
     stop() {
       for (const s of sources) try { s.stop(); } catch {}

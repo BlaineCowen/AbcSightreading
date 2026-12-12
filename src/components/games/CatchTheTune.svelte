@@ -15,6 +15,7 @@
    * own device at /live/<code> (LiveGame.svelte) and sends it; the board
    * then shows the tune, each note's share right and the points.
    */
+  import { recordBest } from "../../lib/games/game-best";
   import { onDestroy, onMount } from "svelte";
   import AssignGame from "./AssignGame.svelte";
   import GameAssignmentBanner from "./GameAssignmentBanner.svelte";
@@ -190,6 +191,8 @@
     caught++;
     stars = clean ? 3 : failedChecks <= 2 ? 2 : 1;
     streak = clean ? streak + 1 : 0;
+    // The card on /games shows the longest run of tunes caught with no wrong note (game-best.ts).
+    if (mode === "solo") recordBest("catch-the-tune", streak, `${streak} ${streak === 1 ? "tune" : "tunes"} in a row, no wrong note`);
     said = "";
     // The tune plays again only if the student asks (Blaine, 4 November 2026).
     winOpen = true;

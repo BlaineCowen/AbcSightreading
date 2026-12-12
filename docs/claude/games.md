@@ -638,3 +638,39 @@ ending on do or anywhere, and the length; a set no tune fits says so
   an option to hear it after the round would help.
 - A round's lag and each beat's share right are not shown on the big screen.
 - Sound on the students' devices (they are silent, as in Live practice).
+
+## The games page shows the games, and Rhythm Echo (12 December 2026)
+
+Blaine pointed at another practice site's minigames page ("I like the mini
+games and layout"; then "let's do all that" for the ideas taken from it). In
+its spirit, not its names or look:
+
+- **Cards that show the game** (`src/pages/games/index.astro`): each card
+  opens with a few bars of what the game plays (`GamePreview.svelte`, abcjs
+  on white paper, the first notes blue as if just played right), then the
+  title and **one line** of what to do. The preview's box has a fixed height
+  and Astro's island is made to fill it, so drawing after load moves nothing
+  (layout shift measured 0 at 1280 and 390 wide). abcjs sets its own height
+  on the box it draws into; GamePreview clears it and fits a viewBox to what
+  was drawn, so the music is centred and scales to a phone.
+- **A best on each card** (`GameBestLine.svelte`, `src/lib/games/game-best.ts`):
+  kept in this browser only, never sent (points have their own rules). Note
+  Rain keeps the most notes named in a round, Catch the tune the most tunes
+  in a row caught with no wrong note (solo only), Rhythm Echo the most bars.
+  Tap the rhythm has none yet (its file had uncommitted work when this went
+  in); the ear quizzes are out of 10, so a best would say little.
+- **Rhythm Echo** (`/games/echo`, `EchoGame.svelte`, rules `echo.ts`, tests
+  `echo.test.ts`): the game plays a bar on the woodblock (`bookHits`) over a
+  soft click, and the player taps it back in the next bar while the click
+  goes on; the bar's music shows only once it is echoed (blue, the missed
+  notes red). One miss (a note with no tap within the window, or a tap where
+  there was no note) ends the run; every 4 bars echoed it is 4 bpm faster.
+  The window is a quarter of a beat, 90 to 170 ms. The bars are the rhythm
+  steps' (rhythm-levels.ts, Customize the same picker as Tap the rhythm),
+  asked of /api/generate 8 at a time and topped up, so a run is not a request
+  a bar. A bar of count-in first; tapping along with it measures this
+  device's lag (`countInLag`), else the Grade tap calibration, else none.
+  Owner-only on production with the ear games (`earGamesShown`), not in the
+  sitemap. End to end: `scripts/check-echo.ts` (any dev server: it answers
+  /api/generate itself with bars of quarters, taps 3 echoes on the beat,
+  then stops tapping: 3 bars, a best kept).

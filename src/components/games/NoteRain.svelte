@@ -31,6 +31,7 @@
   import { loadGameAssignment, reportGameRound, type OpenGameAssignment } from "../../lib/game-assignment-client";
   import type { GameProgress } from "../../lib/game-assignments";
   import { playNote, preloadNotes } from "../../lib/games/game-audio";
+  import { recordBest } from "../../lib/games/game-best";
   import {
     LETTERS, RAIN_KEYS, RAIN_LEVELS, START_SPEED, STRIKES, TWENTY, WRONG_LOCK_MS, abcOf, accOf, bumpWeight, checkRainSetup, fallMs, keyLabel, letterName, letterOf, lettersOf, maxDrops,
     doubleSecondsOf, RUSH_DOUBLE_SECONDS, RUSH_MS, midiOf, nameOf, noteLabel, pickStep, poolOf, roundMs, roundSpeedAt, spawnMs, type Letter, type RainKey, type RainSetup,
@@ -254,6 +255,8 @@
     phase = "done";
     drops = [];
     pops = [];
+    // The card on /games shows the most named in one round (game-best.ts).
+    recordBest("note-rain", named, `${named} ${named === 1 ? "note" : "notes"} named`);
     if (assignment) void reportGameRound(assignment, named).then((p) => p && (assignmentProgress = p));
   }
   function quit() {
