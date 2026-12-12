@@ -674,3 +674,30 @@ its spirit, not its names or look:
   sitemap. End to end: `scripts/check-echo.ts` (any dev server: it answers
   /api/generate itself with bars of quarters, taps 3 echoes on the beat,
   then stops tapping: 3 bars, a best kept).
+- **Tempo Climb** (`/games/tempo-climb`, `TempoClimb.svelte`, rules
+  `tempo-climb.ts`, tests `tempo-climb.test.ts`): a line of eight quarter
+  notes and a click; each note must be named (letters, or movable-do
+  solfège) before its beat is over, at most one note ahead. Every right name
+  is 2 bpm faster (top 220); a wrong name or a beat gone by ends the run.
+  Each beat is booked as the one before starts, at the tempo of that moment,
+  so the climb is note by note. The notes, levels, clefs, keys and Customize
+  are Note Rain's; a right name plays its note. The best is the most notes
+  named. `scripts/check-tempo-climb.ts` (any dev server) reads the next note
+  from `data-climb-next`, names 10 in time (tempo 84 to 104), then a wrong
+  one, then lets a beat pass.
+- **Two Hands** (`/games/two-hands`, `TwoHands.svelte`, rules `two-hands.ts`,
+  tests `two-hands.test.ts`): a polyrhythm in one beat, 2 against 1, 3 against
+  2, 2 against 3, 4 against 3, 3 against 4, drawn as two one-line staves (R
+  over L). Left hand F (or D S A), right J (or K L ;), or the two pads. Three
+  steps: the right hand alone, the left alone (each learnt after 8 clean beats
+  in a row, then Next), then both, which runs until a miss. Each hand is
+  graded on its own (`gradeEcho`, window 30% of that hand's gap, 50 to 120
+  ms); a tap with the hand that should rest is a miss. A bar of clicks first
+  (tap along: the lag), and the pattern can sound under the player (the block
+  sample's accent for the right hand, its beat for the left). The best is for
+  both hands, with the pattern in its label. `scripts/check-two-hands.ts`
+  learns the right hand, then plays both for 4 beats and stops.
+- Both owner-only on production with the ear games (`earGamesShown`), and on
+  the cards. Found while checking: `check-games.ts GAME=solo` fails "the catch
+  is a pop-up and the page does not scroll (332 -> 300)" with or without
+  these changes (the Catch the tune file from before them fails the same).

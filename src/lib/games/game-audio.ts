@@ -45,12 +45,13 @@ export function bookClicks(o: { start: number; beats: number; beatSec: number; b
  * hit at each time (audio-clock seconds), louder than the click under it so
  * the two are never confused. Returns them, so a miss can take back the rest.
  */
-export function bookHits(o: { times: number[]; volume?: number }) {
+export function bookHits(o: { times: number[]; volume?: number; level?: "downbeat" | "beat" }) {
   const ctx = gameAudio();
   const out = ctx.createGain();
   out.gain.value = (o.volume ?? 1) * 2;
   out.connect(ctx.destination);
-  const sources = o.times.map((t) => scheduleClick(ctx, bank, out, t, "block", "downbeat"));
+  // Two Hands gives each hand its own block sample: the accent for the right, the beat for the left.
+  const sources = o.times.map((t) => scheduleClick(ctx, bank, out, t, "block", o.level ?? "downbeat"));
   return {
     stop() {
       for (const s of sources) try { s.stop(); } catch {}
