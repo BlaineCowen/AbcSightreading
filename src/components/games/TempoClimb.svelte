@@ -1,8 +1,9 @@
 <script lang="ts">
   /**
    * Tempo Climb (tempo-climb.ts has the rules and the why): an endless staff
-   * sliding right to left past a "now" band, and a click; name each note before its beat is over, one note ahead at
-   * most. Every right name, the tempo climbs; a wrong name or a missed beat
+   * sliding right to left through a "now" box, and a click; name each note
+   * while it is in the box (CLIMB_SLACK of a beat each side of its beat).
+   * Every right name, the tempo climbs; a wrong name or a missed beat
    * ends the run. Note Rain's notes, clefs, keys and names. Played on this
    * device; the best is kept in this browser (game-best.ts).
    */
@@ -19,7 +20,7 @@
     LETTERS, RAIN_KEYS, RAIN_LEVELS, abcOf, accOf, bumpWeight, checkRainSetup, keyLabel, letterName, letterOf, lettersOf, midiOf, nameOf, poolOf,
     type Letter, type RainKey, type RainSetup,
   } from "../../lib/games/note-rain";
-  import { CLIMB_TEMPOS, LINE_NOTES, answerable, beatPosAt, climbBpm, makeLine, missedAt } from "../../lib/games/tempo-climb";
+  import { CLIMB_SLACK, CLIMB_TEMPOS, LINE_NOTES, answerable, beatPosAt, climbBpm, makeLine, missedAt } from "../../lib/games/tempo-climb";
   import { readBest, recordBest } from "../../lib/games/game-best";
 
   // ── Setup (Note Rain's shape, remembered in this browser) ───────────────
@@ -187,10 +188,11 @@
   // buffer, which read as judder. The two are tied once, at the start
   // (`audioToPage`), so the notes still cross on the clicks.
   //
-  // The "now" box is two notes wide with a dotted line down its middle
-  // (Blaine: the note should be "the middle of that box on the beat"): a
-  // note enters the box a beat early (it may be named from then on: one
-  // ahead), crosses the line on its beat, and is too late as it leaves.
+  // The "now" box has a dotted line down its middle (Blaine: the note should
+  // be "the middle of that box on the beat"), and is the window for naming
+  // it: CLIMB_SLACK of a beat each side, under a note's width apart, so it
+  // never holds two. A note may be named as it enters, crosses the line on
+  // its beat, and is too late as it leaves.
   const SVGNS = "http://www.w3.org/2000/svg";
   /** Staff units between notes. */
   const SPACING = 64;
@@ -247,9 +249,9 @@
     // The box, and its line, drawn on the staff (still); the staff lines over it.
     const box = document.createElementNS(SVGNS, "rect");
     box.setAttribute("class", "tc-band");
-    box.setAttribute("x", String(lineX - SPACING));
+    box.setAttribute("x", String(lineX - CLIMB_SLACK * SPACING));
     box.setAttribute("y", String(sb.y - 14));
-    box.setAttribute("width", String(SPACING * 2));
+    box.setAttribute("width", String(2 * CLIMB_SLACK * SPACING));
     box.setAttribute("height", String(sb.height + 28));
     box.setAttribute("rx", "12");
     const line = document.createElementNS(SVGNS, "line");
@@ -383,8 +385,8 @@
       </section>
     {/if}
     <p class="text-sr-ink-2 text-center">
-      A note a beat: name each one before its beat is over. Every right note, the tempo climbs. A wrong name or a late one
-      ends the run. You may read one note ahead.
+      A note a beat: name each one as it crosses the dotted line, while it is in the blue box. Every right note, the tempo
+      climbs. A wrong name or a late one ends the run.
     </p>
     <GameLevels game="tempo-climb" levels={levelCards} selected={setup.level - 1} on:select={(e) => setLevel(e.detail)}>
       <div slot="custom">

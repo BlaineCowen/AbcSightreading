@@ -46,23 +46,31 @@ export function lineAbc(steps: number[], clef: Clef, key: RainKey = "C"): string
 }
 
 /**
+ * How early or late a note may be named, as a share of a beat each side of
+ * it (Blaine, 15 December 2026: the box "should indicate the area where it's
+ * acceptable to hit the correct note early or late. It shouldn't be able to
+ * fit 2 notes in it"). Under half a beat, so the window never holds two.
+ */
+export const CLIMB_SLACK = 0.4;
+
+/**
  * The beats are booked one at a time, each as long as the tempo is when it
  * starts, so `beatAt[i]` (when note i's beat starts, on the run's clock) is
- * known from the beat before it on. Note i's beat is over at `beatAt[i + 1]`.
+ * known from the beat before it on.
  *
  * Which note may be answered now: the first not yet named, once its beat is
- * at most a beat away (`beatSec`, the beat now). Null while the player is
- * already a note ahead.
+ * at most CLIMB_SLACK of a beat (`beatSec`, the beat now) away. Null before.
  */
-export function answerable(beatAt: number[], named: number, now: number, beatSec: number): number | null {
+export function answerable(beatAt: number[], named: number, now: number, beatSec: number, slack = CLIMB_SLACK): number | null {
   const at = beatAt[named];
-  return at !== undefined && now >= at - beatSec ? named : null;
+  return at !== undefined && now >= at - slack * beatSec ? named : null;
 }
 
-/** The note whose beat is over without its name (the run ends there), or null. */
-export function missedAt(beatAt: number[], named: number, now: number, graceSec = 0.06): number | null {
-  const over = beatAt[named + 1];
-  return over !== undefined && now > over + graceSec ? named : null;
+/** The note whose window is over without its name (the run ends there), or null: CLIMB_SLACK of its own beat after it. */
+export function missedAt(beatAt: number[], named: number, now: number, grace = 0.06, slack = CLIMB_SLACK): number | null {
+  const at = beatAt[named];
+  const next = beatAt[named + 1];
+  return at !== undefined && next !== undefined && now > at + slack * (next - at) + grace ? named : null;
 }
 
 /**

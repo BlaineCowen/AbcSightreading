@@ -31,17 +31,27 @@ describe("lines", () => {
 });
 
 describe("answering in time", () => {
-  // Beats a second apart; note 2's beat starts at 2 s and is booked, note 3's at 3 s.
+  // Beats a second apart; note 2's beat is at 2 s.
   const beatAt = [0, 1, 2, 3];
-  test("the cursor's note, or one ahead, may be named", () => {
-    expect(answerable(beatAt, 2, 1.0, 1)).toBe(2);
-    expect(answerable(beatAt, 2, 0.9, 1)).toBeNull();
+  test("a note may be named from 0.4 of a beat early", () => {
+    expect(answerable(beatAt, 2, 1.6, 1)).toBe(2);
+    expect(answerable(beatAt, 2, 1.5, 1)).toBeNull();
     expect(answerable(beatAt, 4, 3.5, 1)).toBeNull();
   });
-  test("a beat over without its name is a miss", () => {
-    expect(missedAt(beatAt, 1, 1.9)).toBeNull();
-    expect(missedAt(beatAt, 1, 2.1)).toBe(1);
+  test("and until 0.4 of a beat late (and a little grace): then it is missed", () => {
+    expect(missedAt(beatAt, 1, 1.45)).toBeNull();
+    expect(missedAt(beatAt, 1, 1.5)).toBe(1);
     expect(missedAt(beatAt, 3, 9)).toBeNull();
+  });
+  test("property: the window is under half a beat each side, so it never holds two notes", () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0.2, max: 2, noNaN: true }), (beat) => {
+        const at = [0, beat, 2 * beat, 3 * beat];
+        // Just after note 0's window shuts, note 1 cannot yet be named.
+        const t = 0.41 * beat + 0.061;
+        return missedAt(at, 0, t) === 0 && (answerable(at, 1, 0.41 * beat, beat) === null);
+      })
+    );
   });
 });
 
