@@ -10,6 +10,9 @@
   import abcjs from "abcjs";
   import { Play, RotateCcw, Square } from "lucide-svelte";
   import GameLevels from "./GameLevels.svelte";
+  import CountIn from "./CountIn.svelte";
+  import { countWord } from "../../lib/games/count-in";
+  import { audioToPage } from "../../lib/clap-listener";
   import StaffPicker from "./StaffPicker.svelte";
   import { gameAudio, loadClicks, bookClicks, playNote, preloadNotes } from "../../lib/games/game-audio";
   import {
@@ -67,12 +70,15 @@
   let best = readBest("tempo-climb");
   let newBest = false;
   let paper: HTMLDivElement;
+  let countIn: string | null = null;
   let flash: Letter | null = null;
   /** The note to name next, for the end-to-end check (scripts/check-tempo-climb.ts). */
   $: nextLetter = steps[named] === undefined ? "" : letterOf(steps[named]);
 
+  let starting = false;
   async function start() {
-    if (problem) return;
+    if (problem || starting) return;
+    starting = true;
     round = setup;
     letters = lettersOf(round);
     const pool = poolOf(round);
@@ -85,7 +91,11 @@
     missStep = null;
     newBest = false;
     bpmNow = startBpm;
-    await loadClicks();
+    try {
+      await loadClicks();
+    } finally {
+      starting = false;
+    }
     void preloadNotes(pool.map((s) => midiOf(s, round.key)));
     phase = "play";
     await tick();
@@ -100,7 +110,7 @@
     raf = requestAnimationFrame(frame);
   }
 
-  function frame() {
+  function frame(t: number = performance.now()) {
     if (phase !== "play") return;
     const now = gameAudio().currentTime;
     // Book the next beat a little ahead of the one sounding, at the tempo of now.
@@ -116,16 +126,17 @@
     let c = -1;
     for (let i = 0; i < beatAt.length - 1; i++) if (now >= beatAt[i]!) c = i;
     cursor = c;
-    slide(now);
-    const miss = missedAt(beatAt, named, now);
+    countIn = countWord(t, toPage(beatAt[0]! - 4 * firstBeatSec), firstBeatSec * 1000);
+    slide(t);
+    // Judged on the page's clock, as the notes are drawn (what is heard), not the audio clock, which runs ahead by the output's latency.
+    const miss = missedAt(beatAt.map(toPage), named, t, 60);
     if (miss !== null) return end(`Too late for ${nameOf(letterOf(steps[miss]!), round.names, round.key)}.`, steps[miss]!);
     raf = requestAnimationFrame(frame);
   }
 
   function answer(l: Letter) {
     if (phase !== "play") return;
-    const ctx = gameAudio();
-    const i = answerable(beatAt, named, ctx.currentTime, 60 / climbBpm(startBpm, named));
+    const i = answerable(beatAt.map(toPage), named, performance.now(), 60_000 / climbBpm(startBpm, named));
     if (i === null) return;
     const step = steps[i]!;
     flash = l;
@@ -145,6 +156,7 @@
     cancelAnimationFrame(raf);
     for (const s of sounds) s.stop();
     sounds = [];
+    resize?.disconnect();
     endWhy = why;
     missStep = step;
     mark(named, "tc-miss");
@@ -153,6 +165,7 @@
     best = readBest("tempo-climb");
   }
   function stop() {
+    resize?.disconnect();
     cancelAnimationFrame(raf);
     for (const s of sounds) s.stop();
     sounds = [];
@@ -163,22 +176,44 @@
   // ── The endless staff ───────────────────────────────────────────────────
   // abcjs draws the clef, the key and an empty staff once, with every note of
   // the pool on it as a pattern (so heads, stems and ledger lines are abcjs's
-  // own); the patterns come off the staff and each note to read is a copy of
-  // its pattern, in one strip that slides by a transform each frame. A note
-  // enters the "now" band as its beat starts and leaves it as its beat ends.
+  // own); the patterns come off the staff, and each note to read is a copy of
+  // its pattern in a lane laid over the staff.
+  //
+  // Smooth at speed (Blaine, 15 December 2026: "when it goes really fast,
+  // it's so hard to read the notes. The refresh rate is just so bad"): the
+  // lane moves by a CSS transform on its own layer (the compositor's, not a
+  // redrawn SVG), and its clock is the page's, which the frame callback gets
+  // to the microsecond; the audio clock moves in steps of the sound card's
+  // buffer, which read as judder. The two are tied once, at the start
+  // (`audioToPage`), so the notes still cross on the clicks.
+  //
+  // The "now" box is two notes wide with a dotted line down its middle
+  // (Blaine: the note should be "the middle of that box on the beat"): a
+  // note enters the box a beat early (it may be named from then on: one
+  // ahead), crosses the line on its beat, and is too late as it leaves.
   const SVGNS = "http://www.w3.org/2000/svg";
   /** Staff units between notes. */
   const SPACING = 64;
+  /** Notes made ahead of the line. */
+  const AHEAD = 14;
   let firstBeatSec = 1;
-  let strip: SVGGElement | null = null;
-  let bandL = 0;
+  let lineX = 0;
+  let laneL = 0;
+  let unitPx = 1;
+  let lane: HTMLDivElement | null = null;
+  let track: HTMLDivElement | null = null;
+  let noteSvg: SVGSVGElement | null = null;
+  let base = 0;
   let patterns = new Map<number, { el: SVGGElement; x: number }>();
   let shown = new Map<number, SVGGElement>();
   let reduce = false;
+  let toPage: (sec: number) => number = (s) => s * 1000;
+  let resize: ResizeObserver | null = null;
 
   function drawStaff() {
     if (!paper) return;
     reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    toPage = audioToPage(gameAudio());
     const pool = [...new Set(poolOf(round))].sort((a, b) => a - b);
     const width = Math.max(360, Math.min(720, paper.clientWidth / 1.15));
     const abc = `X:1\nL:1/8\n%%stretchlast 1\nK:${round.key} clef=${round.clef}\n${pool.map((s) => `${abcOf(s)}2`).join(" ")} x2`;
@@ -198,7 +233,7 @@
     });
     notes.forEach((n) => n.remove());
     svg.querySelectorAll(".abcjs-bar").forEach((b) => b.remove());
-    // The strip starts after the clef and key, clipped there.
+    // The lane starts after the clef and key.
     let after = 0;
     svg.querySelectorAll<SVGGraphicsElement>(".abcjs-clef, .abcjs-key-signature").forEach((el) => {
       const b = el.getBBox();
@@ -207,54 +242,88 @@
     const staff = svg.querySelector<SVGGraphicsElement>(".abcjs-staff");
     const sb = staff?.getBBox() ?? svg.getBBox();
     const right = sb.x + sb.width;
-    const clipL = Math.max(after + 6, Math.min(...lefts) - 4);
-    bandL = clipL + 4;
-    const clip = document.createElementNS(SVGNS, "clipPath");
-    clip.setAttribute("id", "tc-clip");
-    const cr = document.createElementNS(SVGNS, "rect");
-    // A note gone out of the band's left side is gone (its beat is over).
-    cr.setAttribute("x", String(bandL));
-    cr.setAttribute("y", String(sb.y - 60));
-    cr.setAttribute("width", String(right - bandL));
-    cr.setAttribute("height", String(sb.height + 120));
-    clip.appendChild(cr);
-    const band = document.createElementNS(SVGNS, "rect");
-    band.setAttribute("class", "tc-band");
-    band.setAttribute("x", String(bandL));
-    band.setAttribute("y", String(sb.y - 14));
-    band.setAttribute("width", String(SPACING));
-    band.setAttribute("height", String(sb.height + 28));
-    band.setAttribute("rx", "10");
-    const holder = document.createElementNS(SVGNS, "g");
-    holder.setAttribute("clip-path", "url(#tc-clip)");
-    strip = document.createElementNS(SVGNS, "g");
-    strip.setAttribute("class", "tc-strip");
-    holder.appendChild(strip);
-    svg.prepend(clip);
-    staff?.parentNode?.insertBefore(band, staff);
-    svg.appendChild(holder);
-    slide(gameAudio().currentTime);
+    laneL = Math.max(after + 6, Math.min(...lefts) - 4);
+    lineX = laneL + SPACING * 1.1;
+    // The box, and its line, drawn on the staff (still); the staff lines over it.
+    const box = document.createElementNS(SVGNS, "rect");
+    box.setAttribute("class", "tc-band");
+    box.setAttribute("x", String(lineX - SPACING));
+    box.setAttribute("y", String(sb.y - 14));
+    box.setAttribute("width", String(SPACING * 2));
+    box.setAttribute("height", String(sb.height + 28));
+    box.setAttribute("rx", "12");
+    const line = document.createElementNS(SVGNS, "line");
+    line.setAttribute("class", "tc-line");
+    line.setAttribute("x1", String(lineX));
+    line.setAttribute("x2", String(lineX));
+    line.setAttribute("y1", String(sb.y - 10));
+    line.setAttribute("y2", String(sb.y + sb.height + 10));
+    staff?.parentNode?.insertBefore(box, staff);
+    staff?.parentNode?.insertBefore(line, staff);
+    // The lane: an HTML box over the staff from laneL to its end, holding an
+    // SVG of the notes in the same units, moved by a transform.
+    const vb = svg.viewBox.baseVal;
+    lane = document.createElement("div");
+    lane.className = "tc-lane";
+    track = document.createElement("div");
+    track.className = "tc-track";
+    noteSvg = document.createElementNS(SVGNS, "svg");
+    const w = right - laneL + SPACING * 2;
+    noteSvg.setAttribute("viewBox", `${laneL} ${vb.y} ${w} ${vb.height}`);
+    noteSvg.setAttribute("class", "tc-notes");
+    noteSvg.style.color = "inherit";
+    track.appendChild(noteSvg);
+    lane.appendChild(track);
+    paper.appendChild(lane);
+    const place = () => {
+      if (!lane || !noteSvg) return;
+      const r = svg.getBoundingClientRect();
+      const pr = paper.getBoundingClientRect();
+      unitPx = r.width / vb.width;
+      lane.style.left = `${r.left - pr.left + (laneL - vb.x) * unitPx}px`;
+      lane.style.top = `${r.top - pr.top}px`;
+      lane.style.width = `${(right - laneL) * unitPx}px`;
+      lane.style.height = `${r.height}px`;
+      noteSvg.style.width = `${w * unitPx}px`;
+      noteSvg.style.height = `${r.height}px`;
+    };
+    place();
+    resize?.disconnect();
+    resize = new ResizeObserver(place);
+    resize.observe(paper);
+    base = -999;
+    slide(performance.now());
   }
 
-  /** Each frame: the strip to where the beat is, notes in view made, notes gone by dropped. */
-  function slide(now: number) {
-    if (!strip) return;
-    const raw = beatPosAt(beatAt, now, firstBeatSec);
+  /**
+   * Each frame, at the page time `t`: the lane to where the beat is. Notes
+   * are placed in whole slots from `base` (re-placed only when a beat goes
+   * by); the part of a slot between beats is the track's transform.
+   */
+  function slide(t: number) {
+    if (!track || !noteSvg) return;
+    const beatPage = beatAt.map(toPage);
+    const raw = beatPosAt(beatPage, t, firstBeatSec * 1000);
     const pos = reduce ? Math.floor(raw) : raw;
-    strip.setAttribute("transform", `translate(${(-pos * SPACING).toFixed(2)} 0)`);
-    const from = Math.max(0, Math.floor(pos) - 2);
-    const to = Math.min(steps.length - 1, Math.floor(pos) + 14);
+    const b = Math.floor(pos);
+    track.style.transform = `translate3d(${(-(pos - b) * SPACING * unitPx).toFixed(2)}px, 0, 0)`;
+    const from = Math.max(0, b - 2);
+    const to = Math.min(steps.length - 1, b + AHEAD);
     for (const [i, el] of shown) if (i < from) { el.remove(); shown.delete(i); }
+    const moved = b !== base;
+    base = b;
     for (let i = from; i <= to; i++) {
-      if (shown.has(i)) continue;
+      let el = shown.get(i);
       const p = patterns.get(steps[i]!);
       if (!p) continue;
-      const el = p.el.cloneNode(true) as SVGGElement;
-      // Its centre crosses the band as its beat goes by: the band's right edge at the beat's start, its left at the end.
-      el.setAttribute("transform", `translate(${(bandL + SPACING * (i + 1) - p.x).toFixed(2)} 0)`);
-      if (i < named) el.classList.add("tc-named");
-      strip.appendChild(el);
-      shown.set(i, el);
+      if (!el) {
+        el = p.el.cloneNode(true) as SVGGElement;
+        if (i < named) el.classList.add("tc-named");
+        noteSvg.appendChild(el);
+        shown.set(i, el);
+      } else if (!moved) continue;
+      // On its beat (pos = i) its centre is on the line.
+      el.setAttribute("transform", `translate(${(lineX + (i - b) * SPACING - p.x).toFixed(2)} 0)`);
     }
   }
   function mark(i: number, cls: string) {
@@ -292,7 +361,7 @@
         <span class="tabular-nums font-bold text-sr-action" data-climb-bpm>♩ = {bpmNow}</span>
         <button class="sr-btn-quiet flex items-center gap-1.5" on:click={stop}><Square size={14} aria-hidden="true" />Stop</button>
       </div>
-      <p class="text-center text-sm text-sr-muted" aria-live="polite">{cursor < 0 ? "Get ready: the first note comes on the next beat." : "Name each note before its beat is over."}</p>
+      <CountIn word={countIn} idle="Name each note as it crosses the dotted line." />
       <div class="paper" bind:this={paper} data-climb-paper data-climb-next={nextLetter}></div>
       <div class="answers" role="group" aria-label="Name the note" style="--n: {letters.length}">
         {#each letters as l, i}
@@ -370,8 +439,13 @@
     color: var(--sr-bar);
     padding: 0 8px;
     overflow: hidden;
+    position: relative;
   }
   .paper :global(.tc-band) { fill: var(--sr-sky); stroke: none; }
+  .paper :global(.tc-line) { stroke: var(--sr-action); stroke-width: 1.5; stroke-dasharray: 4 4; }
+  .paper :global(.tc-lane) { position: absolute; overflow: hidden; pointer-events: none; }
+  .paper :global(.tc-track) { will-change: transform; }
+  .paper :global(.tc-notes) { display: block; overflow: visible; }
   .paper :global(.tc-named path) { fill: var(--sr-action); }
   .paper :global(.tc-miss path) { fill: var(--sr-danger); }
   .answers {

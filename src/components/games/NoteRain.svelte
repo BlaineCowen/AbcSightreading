@@ -21,6 +21,8 @@
    * key signature), a 30-second storm, and a card named right plays its note
    * on the games' piano (Sound on or off, this device's choice).
    */
+  import CountIn from "./CountIn.svelte";
+  import { COUNT_BEATS, countWord } from "../../lib/games/count-in";
   import { onDestroy, onMount, tick } from "svelte";
   import abcjs from "abcjs";
   import { Heart, Play, RotateCcw, Square, Volume2, VolumeX, Zap } from "lucide-svelte";
@@ -149,6 +151,10 @@
     }
   }
 
+  /** The count-in before the first note: its words a beat of COUNT_MS apart. */
+  const COUNT_MS = 650;
+  let countFrom = 0;
+  let countIn: string | null = null;
   async function start() {
     if (problem) return;
     roundSetup = setup;
@@ -168,7 +174,9 @@
     // The whole game on screen: the strikes, the sky and the answers.
     hud?.scrollIntoView({ block: "start", behavior: "smooth" });
     skyH = sky?.clientHeight ?? 420;
-    startAt = performance.now();
+    // 1, 2, Ready, Go first (count-in.ts), then the first note falls.
+    countFrom = performance.now();
+    startAt = countFrom + COUNT_BEATS * COUNT_MS;
     lastSpawn = startAt - 1e9;
     speed = topSpeed = START_SPEED[setup.speed];
     cancelAnimationFrame(raf);
@@ -188,6 +196,11 @@
 
   function frame(t: number) {
     now = t;
+    countIn = countWord(t, countFrom, COUNT_MS);
+    if (t < startAt) {
+      raf = requestAnimationFrame(frame);
+      return;
+    }
     const elapsed = t - startAt;
     speed = roundSpeedAt(elapsed, START_SPEED[roundSetup.speed], roundSetup.round);
     topSpeed = Math.max(topSpeed, speed);
@@ -404,6 +417,7 @@
       <button class="sr-btn-quiet stop" on:click={quit}><Square size={14} /> Stop</button>
     </div>
     <div class="sky" bind:this={sky}>
+      {#if countIn}<div class="sky-count"><CountIn word={countIn} /></div>{/if}
       {#each drops as d (d.id)}
         <div class="card" class:target={d.id === targetId} class:wrong={d.wrong} style="left: {d.x * 100}%; transform: translateY({fallY(d.p)}px) scale(var(--lift, 1))" data-drop={d.step}>
           {#if d.wrong}<span class="tag">Try again</span>{:else if d.id === targetId}<span class="tag">Next</span>{/if}
@@ -452,6 +466,7 @@
     .stop { font-size: 0.8rem; padding: 0.32rem 0.6rem; }
   }
   /* A tinted sky so the white cards stand out (Blaine, 18 November 2026: "the white notes on the white background don't look good"); faint staves for texture, no scenery. */
+  .sky-count { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none; }
   .sky { position: relative; height: clamp(270px, calc(100svh - 13.5rem), 460px); border-radius: var(--sr-r-lg); overflow: hidden; border: 1.5px solid color-mix(in srgb, var(--sr-sky-ink) 18%, var(--sr-hairline)); box-shadow: inset 0 2px 12px color-mix(in srgb, var(--sr-sky-ink) 9%, transparent), var(--sr-card-shadow);
     background: linear-gradient(180deg, color-mix(in srgb, var(--sr-sky) 50%, var(--sr-panel)) 0%, var(--sr-sky) 56%, color-mix(in srgb, var(--sr-sky) 80%, var(--sr-mat)) 84%, color-mix(in srgb, var(--sr-danger-bg) 52%, var(--sr-sky)) 100%); }
   .sky::before { content: ""; position: absolute; inset: 0; pointer-events: none; --st: color-mix(in srgb, var(--sr-sky-ink) 8%, transparent);

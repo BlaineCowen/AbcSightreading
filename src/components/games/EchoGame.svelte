@@ -15,6 +15,7 @@
   import { RHYTHM_LEVELS, customLevel, levelNews, rhythmLevel, roundParams } from "../../lib/games/rhythm-levels";
   import { ECHO_BATCH_BARS, ECHO_TEMPOS, barAbc, echoBpm, echoWindowMs, gradeEcho, splitBars, type EchoBar, type EchoResult } from "../../lib/games/echo";
   import { countInLag } from "../../lib/games/game-lag";
+  import { countWord } from "../../lib/games/count-in";
   import { readBest, recordBest } from "../../lib/games/game-best";
   import { audioToPage } from "../../lib/clap-listener";
   import { beatUnitOf } from "../../lib/meter";
@@ -69,6 +70,8 @@
   let echoed = 0;
   let bpmNow = 72;
   let status: "count" | "listen" | "echo" = "count";
+  /** The count-in's word (1, 2, Ready, Go), shown as the status while it counts. */
+  let word: string | null = null;
   let beatInBar = 0;
   let shown: Shown[] = [];
   let shownId = 0;
@@ -171,6 +174,7 @@
       const inBar = (sec: number) => Math.floor((now - sec) / turn.beatSec);
       if (now < turn.listenAt) {
         status = "count";
+        word = countWord(now, turn.listenAt - beatsPerBar * turn.beatSec, turn.beatSec, beatsPerBar);
         beatInBar = Math.max(0, beatsPerBar - Math.ceil((turn.listenAt - now) / turn.beatSec));
       } else if (now < turn.echoAt) {
         status = "listen";
@@ -344,7 +348,7 @@
         <button class="sr-btn-quiet flex items-center gap-1.5" on:click={stop}><Square size={14} aria-hidden="true" />Stop</button>
       </div>
       <p class="status font-display font-bold" data-status={status} data-echo-status={status} aria-live="polite">
-        {status === "count" ? "Get ready" : status === "listen" ? "Listen" : "Your turn"}
+        {status === "count" ? word ?? "Get ready" : status === "listen" ? "Listen" : "Your turn"}
       </p>
       <div class="beats" aria-hidden="true">
         {#each Array(beatsPerBar) as _, i}<span class="beat" data-state={i === beatInBar ? "on" : i < beatInBar ? "past" : "off"}></span>{/each}

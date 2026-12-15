@@ -1,21 +1,35 @@
 ---
 /**
- * Note Rain card scene: noteheads raining vertically down onto a bottom staff
- * and catch line, turning blue with a brief catch halo as each lands.
+ * Note Rain card scene: real LilyPond quarter notes falling vertically onto a
+ * real LilyPond treble staff, each landing on its own pitch line or space and
+ * turning blue with a brief catch halo and letter tag.
  */
-const staffYs = [68, 74, 80, 86, 92];
+import staffRaw from "../../../assets/svgs/scenes/noterain-staff.svg?raw";
+import noteE4Raw from "../../../assets/svgs/scenes/note-e4.svg?raw";
+import noteG4Raw from "../../../assets/svgs/scenes/note-g4.svg?raw";
+import noteB4Raw from "../../../assets/svgs/scenes/note-b4.svg?raw";
+import noteC5Raw from "../../../assets/svgs/scenes/note-c5.svg?raw";
+import noteA4Raw from "../../../assets/svgs/scenes/note-a4.svg?raw";
+
+const innerSvg = (raw: string) =>
+  raw.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
+
+const staffMarkup = innerSvg(staffRaw);
+const SCALE = 6.5;
+// noterain-staff B4 middle line is at y = 3.776; originY = 52.0 -> 52.0 + 3.776 * 6.5 = 76.544
+const Y_MID = 76.544;
+
 const drops = [
-  { x: 42, letter: "E", cls: "d1" },
-  { x: 96, letter: "G", cls: "d2" },
-  { x: 150, letter: "B", cls: "d3" },
-  { x: 204, letter: "C", cls: "d4" },
-  { x: 258, letter: "F", cls: "d5" },
-  { x: 304, letter: "A", cls: "d6" },
+  { x: 76, letter: "E", cls: "d1", headOffsetY: 2.0, stemUp: true, svg: innerSvg(noteE4Raw) },
+  { x: 132, letter: "G", cls: "d2", headOffsetY: 1.0, stemUp: true, svg: innerSvg(noteG4Raw) },
+  { x: 188, letter: "B", cls: "d3", headOffsetY: 0.0, stemUp: false, svg: innerSvg(noteB4Raw) },
+  { x: 244, letter: "C", cls: "d4", headOffsetY: -0.5, stemUp: false, svg: innerSvg(noteC5Raw) },
+  { x: 296, letter: "A", cls: "d5", headOffsetY: 0.5, stemUp: true, svg: innerSvg(noteA4Raw) },
 ];
 ---
 
 <svg
-  class="scene"
+  class="scene nr-scene"
   viewBox="0 0 340 104"
   fill="none"
   xmlns="http://www.w3.org/2000/svg"
@@ -29,37 +43,36 @@ const drops = [
 
   <!-- Subtle falling rain guide lines -->
   {drops.map((d) => (
-    <line x1={d.x} y1="4" x2={d.x} y2="64" class="rain-guide" />
+    <line x1={d.x} y1="4" x2={d.x} y2="58" class="rain-guide" />
   ))}
 
-  <!-- Bottom catch staff & highlighted catch rail -->
-  <rect x="14" y="66" width="312" height="28" rx="8" class="catch-zone" />
-  {staffYs.map((y) => (
-    <line x1="18" y1={y} x2="322" y2={y} class="staff" />
-  ))}
-  <line x1="18" y1="80" x2="322" y2="80" class="catch-rail" />
+  <!-- Highlighted catch staff zone -->
+  <rect x="12" y="58" width="316" height="41" rx="10" class="catch-zone" />
+  <!-- Real LilyPond five-line treble staff and clef -->
+  <g class="lp-staff-group" transform="translate(16, 52) scale(6.5)" set:html={staffMarkup} />
 
-  <!-- Falling musical notes (each descends, catches in blue on the staff) -->
+  <!-- Falling real LilyPond notes: each lands at translateY(0) on its exact pitch -->
   <g clip-path="url(#nr-clip)">
-    {drops.map((d) => (
-      <g class={`drop ${d.cls}`}>
-        <!-- Rain-drop motion streak above each falling note -->
-        <line x1={d.x - 1} y1="-26" x2={d.x - 1} y2="-13" class="trail" />
-        <line x1={d.x - 1} y1="-34" x2={d.x - 1} y2="-30" class="trail-tip" />
-        <!-- Soft catch halo when note hits the staff -->
-        <circle cx={d.x} cy="0" r="12.5" class="catch-glow" />
-        <!-- Musical quarter notehead + stem -->
-        <g class="glyph">
-          <ellipse cx={d.x} cy="0" rx="5.8" ry="4.2" transform={`rotate(-20 ${d.x} 0)`} />
-          <line x1={d.x + 5.1} y1="-1.1" x2={d.x + 5.1} y2="-19" class="stem" />
+    {drops.map((d) => {
+      const headY = Y_MID + d.headOffsetY * SCALE;
+      const trailBot = d.stemUp ? headY - 27 : headY - 11;
+      return (
+        <g class={`drop ${d.cls}`}>
+          <!-- Falling motion streak cleanly above each note or its upward stem -->
+          <line x1={d.x} y1={trailBot - 9} x2={d.x} y2={trailBot} class="trail" />
+          <line x1={d.x} y1={trailBot - 15} x2={d.x} y2={trailBot - 12.5} class="trail-tip" />
+          <!-- Catch halo centred on the notehead when it lands on its pitch -->
+          <circle cx={d.x} cy={headY} r="10.5" class="catch-glow" />
+          <!-- Real LilyPond quarter note at the exact same scale as the staff -->
+          <g class="glyph" transform={`translate(${d.x}, ${Y_MID}) scale(${SCALE})`} set:html={d.svg} />
+          <!-- Caught letter badge popping beside the notehead -->
+          <g class="tag">
+            <rect x={d.x + 8} y={headY - 8.5} width="16" height="16" rx="5" class="tag-bg" />
+            <text x={d.x + 16} y={headY + 3.2} class="tag-txt" text-anchor="middle">{d.letter}</text>
+          </g>
         </g>
-        <!-- Small caught letter badge popping beside caught note -->
-        <g class="tag">
-          <rect x={d.x + 9} y="-10" width="17" height="17" rx="5.5" class="tag-bg" />
-          <text x={d.x + 17.5} y="1.8" class="tag-txt" text-anchor="middle">{d.letter}</text>
-        </g>
-      </g>
-    ))}
+      );
+    })}
   </g>
 </svg>
 
@@ -76,39 +89,39 @@ const drops = [
     stroke-linecap: round;
   }
   .catch-zone {
-    fill: color-mix(in srgb, var(--sr-action) 7%, var(--sr-paper));
+    fill: color-mix(in srgb, var(--sr-action) 8%, var(--sr-paper));
+    stroke: color-mix(in srgb, var(--sr-action) 20%, var(--sr-paper));
+    stroke-width: 1;
   }
-  .staff {
-    stroke: color-mix(in srgb, var(--sr-bar) 24%, var(--sr-paper));
-    stroke-width: 1.2;
+  .lp-staff-group {
+    color: var(--sr-bar);
+    fill: var(--sr-bar);
   }
-  .catch-rail {
-    stroke: color-mix(in srgb, var(--sr-action) 46%, var(--sr-paper));
-    stroke-width: 2;
-    stroke-linecap: round;
+  .nr-scene :global(.lp-staff) {
+    color: color-mix(in srgb, var(--sr-bar) 36%, var(--sr-paper));
+  }
+  .nr-scene :global(.lp-clef) {
+    color: color-mix(in srgb, var(--sr-bar) 88%, var(--sr-paper));
+    fill: color-mix(in srgb, var(--sr-bar) 88%, var(--sr-paper));
   }
   .trail {
-    stroke: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper));
-    stroke-width: 1.6;
+    stroke: color-mix(in srgb, var(--sr-bar) 24%, var(--sr-paper));
+    stroke-width: 1.5;
     stroke-linecap: round;
   }
   .trail-tip {
-    stroke: color-mix(in srgb, var(--sr-bar) 16%, var(--sr-paper));
-    stroke-width: 1.4;
+    stroke: color-mix(in srgb, var(--sr-bar) 14%, var(--sr-paper));
+    stroke-width: 1.3;
     stroke-linecap: round;
   }
   .glyph {
+    color: var(--sr-bar);
     fill: var(--sr-bar);
-    stroke: var(--sr-bar);
-  }
-  .stem {
-    stroke-width: 1.8;
-    stroke-linecap: round;
   }
   .catch-glow {
-    fill: color-mix(in srgb, var(--sr-action) 20%, transparent);
+    fill: color-mix(in srgb, var(--sr-action) 18%, transparent);
     stroke: var(--sr-action);
-    stroke-width: 1.6;
+    stroke-width: 1.5;
     opacity: 0;
   }
   .tag {
@@ -120,60 +133,49 @@ const drops = [
   .tag-txt {
     fill: var(--sr-paper);
     font-family: var(--sr-font-display);
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 700;
   }
 
-  /* Staggered calm 6s rainfall across 6 columns */
-  .drop {
-    animation: nr-fall 6s linear infinite;
-  }
-  .drop .glyph {
-    animation: nr-color 6s linear infinite;
-  }
+  /* Staggered calm 6s rainfall across 5 columns */
+  .drop { animation: nr-fall 6s linear infinite; }
+  .drop .glyph { animation: nr-color 6s linear infinite; }
   .drop .trail,
-  .drop .trail-tip {
-    animation: nr-trail 6s linear infinite;
-  }
-  .drop .catch-glow {
-    animation: nr-glow 6s linear infinite;
-  }
-  .drop .tag {
-    animation: nr-tag 6s linear infinite;
-  }
+  .drop .trail-tip { animation: nr-trail 6s linear infinite; }
+  .drop .catch-glow { animation: nr-glow 6s linear infinite; }
+  .drop .tag { animation: nr-tag 6s linear infinite; }
 
-  .d1, .d1 .glyph, .d1 .trail, .d1 .trail-tip, .d1 .catch-glow, .d1 .tag { animation-delay: -0.7s; }
-  .d2, .d2 .glyph, .d2 .trail, .d2 .trail-tip, .d2 .catch-glow, .d2 .tag { animation-delay: -3.2s; }
-  .d3, .d3 .glyph, .d3 .trail, .d3 .trail-tip, .d3 .catch-glow, .d3 .tag { animation-delay: -1.7s; }
-  .d4, .d4 .glyph, .d4 .trail, .d4 .trail-tip, .d4 .catch-glow, .d4 .tag { animation-delay: -4.5s; }
-  .d5, .d5 .glyph, .d5 .trail, .d5 .trail-tip, .d5 .catch-glow, .d5 .tag { animation-delay: -2.5s; }
-  .d6, .d6 .glyph, .d6 .trail, .d6 .trail-tip, .d6 .catch-glow, .d6 .tag { animation-delay: -5.4s; }
+  .d1, .d1 .glyph, .d1 .trail, .d1 .trail-tip, .d1 .catch-glow, .d1 .tag { animation-delay: -0.6s; }
+  .d2, .d2 .glyph, .d2 .trail, .d2 .trail-tip, .d2 .catch-glow, .d2 .tag { animation-delay: -3.9s; }
+  .d3, .d3 .glyph, .d3 .trail, .d3 .trail-tip, .d3 .catch-glow, .d3 .tag { animation-delay: -1.8s; }
+  .d4, .d4 .glyph, .d4 .trail, .d4 .trail-tip, .d4 .catch-glow, .d4 .tag { animation-delay: -4.9s; }
+  .d5, .d5 .glyph, .d5 .trail, .d5 .trail-tip, .d5 .catch-glow, .d5 .tag { animation-delay: -2.8s; }
 
   @keyframes nr-fall {
-    0% { transform: translateY(10px); opacity: 0; }
-    10% { transform: translateY(18px); opacity: 1; }
-    70% { transform: translateY(80px); opacity: 1; }
-    86% { transform: translateY(80px); opacity: 1; }
-    95% { transform: translateY(84px); opacity: 0; }
-    100% { transform: translateY(10px); opacity: 0; }
+    0% { transform: translateY(-62px); opacity: 0; }
+    10% { transform: translateY(-54px); opacity: 1; }
+    68% { transform: translateY(0px); opacity: 1; }
+    86% { transform: translateY(0px); opacity: 1; }
+    95% { transform: translateY(3px); opacity: 0; }
+    100% { transform: translateY(-62px); opacity: 0; }
   }
   @keyframes nr-color {
-    0%, 67% { fill: var(--sr-bar); stroke: var(--sr-bar); }
-    70%, 96% { fill: var(--sr-action); stroke: var(--sr-action); }
-    100% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+    0%, 66% { color: var(--sr-bar); fill: var(--sr-bar); }
+    69%, 96% { color: var(--sr-action); fill: var(--sr-action); }
+    100% { color: var(--sr-bar); fill: var(--sr-bar); }
   }
   @keyframes nr-trail {
-    0%, 66% { opacity: 1; }
-    72%, 100% { opacity: 0; }
+    0%, 64% { opacity: 1; }
+    70%, 100% { opacity: 0; }
   }
   @keyframes nr-glow {
-    0%, 67% { opacity: 0; }
-    72%, 86% { opacity: 1; }
+    0%, 66% { opacity: 0; }
+    70%, 86% { opacity: 1; }
     95%, 100% { opacity: 0; }
   }
   @keyframes nr-tag {
-    0%, 68% { opacity: 0; }
-    73%, 87% { opacity: 1; }
+    0%, 67% { opacity: 0; }
+    72%, 87% { opacity: 1; }
     95%, 100% { opacity: 0; }
   }
 
@@ -181,14 +183,13 @@ const drops = [
     .drop, .drop .glyph, .drop .trail, .drop .trail-tip, .drop .catch-glow, .drop .tag {
       animation: none;
     }
-    .d1 { transform: translateY(28px); opacity: 1; }
-    .d2 { transform: translateY(80px); opacity: 1; }
-    .d3 { transform: translateY(46px); opacity: 1; }
-    .d4 { transform: translateY(22px); opacity: 1; }
-    .d5 { transform: translateY(58px); opacity: 1; }
-    .d6 { transform: translateY(36px); opacity: 1; }
-    /* One note caught in blue right on the catch line */
-    .d2 .glyph { fill: var(--sr-action); stroke: var(--sr-action); }
+    .d1 { transform: translateY(-48px); opacity: 1; }
+    .d2 { transform: translateY(0px); opacity: 1; }
+    .d3 { transform: translateY(-32px); opacity: 1; }
+    .d4 { transform: translateY(-52px); opacity: 1; }
+    .d5 { transform: translateY(-20px); opacity: 1; }
+    /* G4 caught in blue squarely on the second staff line */
+    .d2 .glyph { color: var(--sr-action); fill: var(--sr-action); }
     .d2 .trail, .d2 .trail-tip { opacity: 0; }
     .d2 .catch-glow { opacity: 1; }
     .d2 .tag { opacity: 1; }

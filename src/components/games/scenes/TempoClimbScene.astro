@@ -1,91 +1,100 @@
 ---
 /**
- * Tempo Climb card scene: an endless sea of notes on a five-line staff gliding
- * right to left past a fixed highlighted "now" band near the left, turning blue
- * as each note enters the band.
+ * Tempo Climb card scene: a real LilyPond five-line treble staff and clef,
+ * with LilyPond-engraved quarter notes scrolling right to left through a
+ * highlighted "now" box with a dotted line down its middle. Each note turns
+ * blue right as its notehead crosses that middle dotted line.
  */
-const staffYs = [28, 40, 52, 64, 76];
-// Repeating 10-note undulating melody cycle (period = 10 * 28 = 280px).
-// Render 3 cycles (0..840) so scrolling 0 -> -280px is seamlessly endless.
-const melodyYs = [76, 64, 52, 58, 40, 34, 46, 58, 70, 52];
-const step = 28;
-const notes = Array.from({ length: 30 }, (_, i) => {
-  const y = melodyYs[i % melodyYs.length]!;
-  const x = 16 + i * step;
-  const stemDown = y <= 52;
-  return { x, y, stemDown };
-});
+import tempoStaffRaw from "../../../assets/svgs/scenes/tempo-staff.svg?raw";
+import noteC4Raw from "../../../assets/svgs/scenes/note-c4.svg?raw";
+import noteE4Raw from "../../../assets/svgs/scenes/note-e4.svg?raw";
+import noteF4Raw from "../../../assets/svgs/scenes/note-f4.svg?raw";
+import noteG4Raw from "../../../assets/svgs/scenes/note-g4.svg?raw";
+import noteA4Raw from "../../../assets/svgs/scenes/note-a4.svg?raw";
+import noteB4Raw from "../../../assets/svgs/scenes/note-b4.svg?raw";
+import noteC5Raw from "../../../assets/svgs/scenes/note-c5.svg?raw";
+import noteD5Raw from "../../../assets/svgs/scenes/note-d5.svg?raw";
+import noteE5Raw from "../../../assets/svgs/scenes/note-e5.svg?raw";
+
+const innerSvg = (raw: string) =>
+  raw.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
+
+const staffMarkup = innerSvg(tempoStaffRaw);
+
+const noteSvgs = {
+  c4: innerSvg(noteC4Raw),
+  e4: innerSvg(noteE4Raw),
+  f4: innerSvg(noteF4Raw),
+  g4: innerSvg(noteG4Raw),
+  a4: innerSvg(noteA4Raw),
+  b4: innerSvg(noteB4Raw),
+  c5: innerSvg(noteC5Raw),
+  d5: innerSvg(noteD5Raw),
+  e5: innerSvg(noteE5Raw),
+} as const;
+
+type PitchKey = keyof typeof noteSvgs;
+
+// Repeating 10-note melody (step = 32, cycle = 320px). Includes middle C4 with
+// its real LilyPond ledger line and stems pointing up or down per pitch.
+const melody: PitchKey[] = ["e4", "g4", "b4", "a4", "d5", "c5", "f4", "c4", "g4", "e5"];
+const STEP = 32;
+const CYCLE = melody.length * STEP; // 320
+const NOW_X = 90;
+const SCALE = 9.8;
+// tempo-staff B4 middle line is at y = 3.776; originY = 16 -> 16 + 3.776 * 9.8 = 53.005
+const Y_MID = 53.005;
+
+const copyA = melody.map((pitch, k) => ({
+  pitch,
+  x: NOW_X + k * STEP,
+  cls: `tc-a${k}`,
+}));
+const copyB = melody.map((pitch, k) => ({
+  pitch,
+  x: NOW_X + k * STEP + CYCLE,
+  cls: k === 0 ? "tc-b0" : "tc-dark",
+}));
+const allNotes = [...copyA, ...copyB];
 ---
 
 <svg
-  class="scene"
+  class="scene tc-scene"
   viewBox="0 0 340 104"
   fill="none"
   xmlns="http://www.w3.org/2000/svg"
   aria-hidden="true"
 >
   <defs>
-    <!-- Fixed clip window covering the "now" band and everything already played to its left -->
-    <clipPath id="tc-played-clip">
-      <rect x="0" y="0" width="94" height="104" />
-    </clipPath>
-    <clipPath id="tc-future-clip">
-      <rect x="94" y="0" width="246" height="104" />
-    </clipPath>
-    <linearGradient id="tc-fade-left" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="var(--sr-paper)" stop-opacity="1" />
-      <stop offset="100%" stop-color="var(--sr-paper)" stop-opacity="0" />
+    <!-- Soft edge mask for the scrolling notes only, keeping the staff crisp -->
+    <linearGradient id="tc-mask-grad" x1="0" y1="0" x2="340" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="black" />
+      <stop offset="19.4%" stop-color="black" />
+      <stop offset="22.4%" stop-color="white" />
+      <stop offset="91%" stop-color="white" />
+      <stop offset="98.5%" stop-color="black" />
+      <stop offset="100%" stop-color="black" />
     </linearGradient>
-    <linearGradient id="tc-fade-right" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="var(--sr-paper)" stop-opacity="0" />
-      <stop offset="100%" stop-color="var(--sr-paper)" stop-opacity="1" />
-    </linearGradient>
+    <mask id="tc-stream-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="340" height="104">
+      <rect x="0" y="0" width="340" height="104" fill="url(#tc-mask-grad)" />
+    </mask>
   </defs>
 
-  <!-- Fixed highlighted "now" band near the left -->
-  <rect x="64" y="14" width="30" height="76" rx="10" class="now-band" />
-  <line x1="79" y1="18" x2="79" y2="86" class="now-axis" />
+  <!-- Fixed highlighted "now" box with a dotted vertical line down its middle -->
+  <rect x="68" y="12" width="44" height="80" rx="12" class="now-band" />
+  <line x1="90" y1="16" x2="90" y2="88" class="now-axis" />
 
-  <!-- Five-line staff spanning the box -->
-  {staffYs.map((y) => (
-    <line x1="2" y1={y} x2="338" y2={y} class="staff" />
-  ))}
+  <!-- Real LilyPond five-line staff and treble clef -->
+  <g class="lp-staff-group" transform="translate(8, 16) scale(9.8)" set:html={staffMarkup} />
 
-  <!-- Upcoming sea of notes (right of the now band, dark ink) -->
-  <g clip-path="url(#tc-future-clip)">
-    <g class="stream future">
-      {notes.map((n) => (
-        <g>
-          <ellipse cx={n.x} cy={n.y} rx="6" ry="4.4" transform={`rotate(-20 ${n.x} ${n.y})`} />
-          {n.stemDown ? (
-            <line x1={n.x - 5.3} y1={n.y + 1.2} x2={n.x - 5.3} y2={n.y + 26} class="stem" />
-          ) : (
-            <line x1={n.x + 5.3} y1={n.y - 1.2} x2={n.x + 5.3} y2={n.y - 26} class="stem" />
-          )}
-        </g>
+  <!-- Scrolling stream of real LilyPond quarter notes (each turns blue at x = 90) -->
+  <g mask="url(#tc-stream-mask)">
+    <g class="stream">
+      {allNotes.map((n) => (
+        <g class={`tc-note ${n.cls}`} transform={`translate(${n.x}, ${Y_MID}) scale(${SCALE})`} set:html={noteSvgs[n.pitch]} />
       ))}
     </g>
   </g>
-
-  <!-- Played / current notes (inside and left of the now band, crisp blue) -->
-  <g clip-path="url(#tc-played-clip)">
-    <g class="stream played">
-      {notes.map((n) => (
-        <g>
-          <ellipse cx={n.x} cy={n.y} rx="6" ry="4.4" transform={`rotate(-20 ${n.x} ${n.y})`} />
-          {n.stemDown ? (
-            <line x1={n.x - 5.3} y1={n.y + 1.2} x2={n.x - 5.3} y2={n.y + 26} class="stem" />
-          ) : (
-            <line x1={n.x + 5.3} y1={n.y - 1.2} x2={n.x + 5.3} y2={n.y - 26} class="stem" />
-          )}
-        </g>
-      ))}
-    </g>
-  </g>
-
-  <!-- Soft left & right edge fades into white paper -->
-  <rect x="0" y="0" width="24" height="104" fill="url(#tc-fade-left)" />
-  <rect x="310" y="0" width="30" height="104" fill="url(#tc-fade-right)" />
 </svg>
 
 <style>
@@ -95,46 +104,107 @@ const notes = Array.from({ length: 30 }, (_, i) => {
     display: block;
   }
   .now-band {
-    fill: color-mix(in srgb, var(--sr-action) 14%, var(--sr-paper));
+    fill: color-mix(in srgb, var(--sr-action) 13%, var(--sr-paper));
     stroke: color-mix(in srgb, var(--sr-action) 42%, var(--sr-paper));
     stroke-width: 1.5;
   }
   .now-axis {
-    stroke: color-mix(in srgb, var(--sr-action) 28%, var(--sr-paper));
-    stroke-width: 1.5;
-    stroke-dasharray: 3 4;
-    stroke-linecap: round;
-  }
-  .staff {
-    stroke: color-mix(in srgb, var(--sr-bar) 24%, var(--sr-paper));
-    stroke-width: 1.3;
-  }
-  .future {
-    fill: var(--sr-bar);
-    stroke: var(--sr-bar);
-  }
-  .played {
-    fill: var(--sr-action);
-    stroke: var(--sr-action);
-  }
-  .stem {
+    stroke: color-mix(in srgb, var(--sr-action) 72%, var(--sr-paper));
     stroke-width: 1.8;
+    stroke-dasharray: 2.5 4.5;
     stroke-linecap: round;
+  }
+
+  .lp-staff-group {
+    color: var(--sr-bar);
+    fill: var(--sr-bar);
+  }
+  .tc-scene :global(.lp-staff) {
+    color: color-mix(in srgb, var(--sr-bar) 36%, var(--sr-paper));
+  }
+  .tc-scene :global(.lp-clef) {
+    color: color-mix(in srgb, var(--sr-bar) 90%, var(--sr-paper));
+    fill: color-mix(in srgb, var(--sr-bar) 90%, var(--sr-paper));
+  }
+
+  .tc-note {
+    color: var(--sr-bar);
+    fill: var(--sr-bar);
   }
   .stream {
-    animation: tc-scroll 8.4s linear infinite;
+    animation: tc-scroll 9s linear infinite;
   }
+
+  /* Each note turns blue at the exact frame its notehead crosses x = 90 */
+  .tc-a0 { color: var(--sr-action); fill: var(--sr-action); }
+  .tc-a1 { animation: tc-c1 9s linear infinite; }
+  .tc-a2 { animation: tc-c2 9s linear infinite; }
+  .tc-a3 { animation: tc-c3 9s linear infinite; }
+  .tc-a4 { animation: tc-c4 9s linear infinite; }
+  .tc-a5 { animation: tc-c5 9s linear infinite; }
+  .tc-a6 { animation: tc-c6 9s linear infinite; }
+  .tc-a7 { animation: tc-c7 9s linear infinite; }
+  .tc-a8 { animation: tc-c8 9s linear infinite; }
+  .tc-a9 { animation: tc-c9 9s linear infinite; }
+  .tc-b0 { animation: tc-cb0 9s linear infinite; }
 
   @keyframes tc-scroll {
     from { transform: translateX(0px); }
-    to { transform: translateX(-280px); }
+    to { transform: translateX(-320px); }
+  }
+  @keyframes tc-c1 {
+    0%, 9.2% { color: var(--sr-bar); fill: var(--sr-bar); }
+    10.2%, 100% { color: var(--sr-action); fill: var(--sr-action); }
+  }
+  @keyframes tc-c2 {
+    0%, 19.2% { color: var(--sr-bar); fill: var(--sr-bar); }
+    20.2%, 100% { color: var(--sr-action); fill: var(--sr-action); }
+  }
+  @keyframes tc-c3 {
+    0%, 29.2% { color: var(--sr-bar); fill: var(--sr-bar); }
+    30.2%, 100% { color: var(--sr-action); fill: var(--sr-action); }
+  }
+  @keyframes tc-c4 {
+    0%, 39.2% { color: var(--sr-bar); fill: var(--sr-bar); }
+    40.2%, 100% { color: var(--sr-action); fill: var(--sr-action); }
+  }
+  @keyframes tc-c5 {
+    0%, 49.2% { color: var(--sr-bar); fill: var(--sr-bar); }
+    50.2%, 100% { color: var(--sr-action); fill: var(--sr-action); }
+  }
+  @keyframes tc-c6 {
+    0%, 59.2% { color: var(--sr-bar); fill: var(--sr-bar); }
+    60.2%, 100% { color: var(--sr-action); fill: var(--sr-action); }
+  }
+  @keyframes tc-c7 {
+    0%, 69.2% { color: var(--sr-bar); fill: var(--sr-bar); }
+    70.2%, 100% { color: var(--sr-action); fill: var(--sr-action); }
+  }
+  @keyframes tc-c8 {
+    0%, 79.2% { color: var(--sr-bar); fill: var(--sr-bar); }
+    80.2%, 100% { color: var(--sr-action); fill: var(--sr-action); }
+  }
+  @keyframes tc-c9 {
+    0%, 89.2% { color: var(--sr-bar); fill: var(--sr-bar); }
+    90.2%, 100% { color: var(--sr-action); fill: var(--sr-action); }
+  }
+  @keyframes tc-cb0 {
+    0%, 99.2% { color: var(--sr-bar); fill: var(--sr-bar); }
+    100% { color: var(--sr-action); fill: var(--sr-action); }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .stream {
+    .stream,
+    .tc-note {
       animation: none;
-      /* Place one note squarely inside the "now" band at x = 79 (100 - 21 = 79) */
-      transform: translateX(-21px);
+    }
+    .stream {
+      transform: translateX(0px);
+    }
+    /* Note a0 sits squarely on the dotted middle line at x = 90, lit blue */
+    .tc-a0 {
+      color: var(--sr-action);
+      fill: var(--sr-action);
     }
   }
 </style>

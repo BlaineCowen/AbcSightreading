@@ -1,58 +1,55 @@
 <script lang="ts">
   /**
-   * Two Hands (two-hands.ts has the rules and the why): a polyrhythm, F for
-   * the left hand and J for the right (or the two pads). Right hand alone,
-   * left alone, then both; each a run, one miss ends it, the score the beats
-   * played clean in a row. A bar of clicks first (tap along with either hand:
-   * it measures this device's lag), and the pattern can sound under you as a
-   * guide. The best for both hands is kept in this browser (game-best.ts).
+   * Two Hands (two-hands.ts has the rules and the why): two separate rhythm
+   * lines, the right hand's on top (J, or the right pad), the left hand's
+   * below (F, or the left pad). Each turn is a bar of count-in, "1, 2, Ready,
+   * Go" (count-in.ts), with the new lines already up to read, then the bar to
+   * play. Both hands clean scores the bar; one miss ends the run, and the
+   * last bar stays up with each note marked. Taps during the first count-in
+   * measure this device's lag. The best is kept in this browser.
    */
   import { onDestroy, onMount, tick } from "svelte";
   import abcjs from "abcjs";
   import { Play, RotateCcw, Square } from "lucide-svelte";
+  import CountIn from "./CountIn.svelte";
   import { bookClicks, bookHits, gameAudio, loadClicks } from "../../lib/games/game-audio";
-  import { HAND_GOAL, RATIOS, TWO_HANDS_TEMPOS, gradeBeat, handOnsets, ratioName, twoHandsAbc, twoHandsWindowMs, type Hands, type Ratio } from "../../lib/games/two-hands";
+  import { BAR_BEATS, TWO_HANDS_TEMPOS, TWO_LEVELS, gradeBar, handWindowMs, makePair, pairAbc, type Pair } from "../../lib/games/two-hands";
+  import { COUNT_BEATS, countWord } from "../../lib/games/count-in";
   import { countInLag } from "../../lib/games/game-lag";
   import { audioToPage } from "../../lib/clap-listener";
   import { readBest, recordBest } from "../../lib/games/game-best";
   import { tuner } from "../../lib/tuner/store";
 
   const SETUP_KEY = "sr-two-hands";
-  let { level, hands, bpm, guide } = (() => {
-    const fallback = { level: 1, hands: "right" as Hands, bpm: 50, guide: true };
+  let { level, bpm, guide } = (() => {
+    const fallback = { level: 0, bpm: 60, guide: false };
     try {
       const v = JSON.parse(localStorage.getItem(SETUP_KEY) ?? "null");
       if (!v) return fallback;
       return {
-        level: Number.isInteger(v.level) && v.level >= 0 && v.level < RATIOS.length ? (v.level as number) : fallback.level,
-        hands: (["right", "left", "both"] as const).includes(v.hands) ? (v.hands as Hands) : fallback.hands,
+        level: Number.isInteger(v.level) && v.level >= 0 && v.level < TWO_LEVELS.length ? (v.level as number) : fallback.level,
         bpm: TWO_HANDS_TEMPOS.includes(v.bpm) ? (v.bpm as number) : fallback.bpm,
-        guide: v.guide !== false,
+        guide: v.guide === true,
       };
     } catch {
       return fallback;
     }
   })();
-  $: try { localStorage.setItem(SETUP_KEY, JSON.stringify({ level, hands, bpm, guide })); } catch {}
-  $: ratio = RATIOS[level] ?? RATIOS[1]!;
-  const HANDS: [Hands, string][] = [["right", "1. Right hand"], ["left", "2. Left hand"], ["both", "3. Both hands"]];
+  $: try { localStorage.setItem(SETUP_KEY, JSON.stringify({ level, bpm, guide })); } catch {}
 
   let phase: "setup" | "play" | "done" = "setup";
-  let played: Ratio = ratio;
-  let playedHands: Hands = hands;
-  let beatSec = 1.2;
-  let beatAt: number[] = [];
-  let graded = 0;
-  let clean = 0;
+  let played = 0;
+  let beatSec = 1;
+  let t0 = 0;
+  /** The turn being counted in or played, its lines, and the next turn's (made when its clicks are booked). */
+  let turn = 0;
+  let pairs: Pair[] = [];
+  let bars = 0;
   let counting = true;
-  /** The count-in's beats left, shown big (4, 3, 2, 1), then the hands play. */
-  let countLeft = 4;
-  let countFrom = 0;
+  let word: string | null = null;
   let raf = 0;
   let sounds: { stop(): void }[] = [];
   let taps: { t: number; hand: "left" | "right" }[] = [];
-  let countClicks: number[] = [];
-  let countUntil = 0;
   let lagMs = 0;
   let lagSet = false;
   let toPage: (sec: number) => number = (s) => s * 1000;
@@ -61,107 +58,132 @@
   let newBest = false;
   let down: { left: boolean; right: boolean } = { left: false, right: false };
   let paper: HTMLDivElement;
+  let marks: { right: (boolean | null)[]; left: (boolean | null)[] } | null = null;
 
-  onMount(() => drawPattern());
-  $: ratio, paper && drawPattern();
-  function drawPattern() {
+  const TURN_BEATS = COUNT_BEATS + BAR_BEATS;
+  const countAt = (k: number) => t0 + k * TURN_BEATS * beatSec;
+  const barAt = (k: number) => countAt(k) + COUNT_BEATS * beatSec;
+
+  /** A sample pair for the setup screen, redrawn when the level changes. */
+  let sample: Pair = makePair(level);
+  $: sample = makePair(level);
+  /** The turn on the staff: the next one's lines go up as its count-in starts (time to read them), before the last bar is graded. */
+  let showTurn = 0;
+  $: shown = phase === "setup" ? sample : pairs[showTurn] ?? sample;
+  onMount(() => draw(shown));
+  $: if (paper) draw(shown, marks);
+
+  function draw(p: Pair, m: typeof marks = null) {
     if (!paper) return;
-    abcjs.renderAbc(paper, twoHandsAbc(ratio).replace("\nL:", "\n%%stretchlast 1\nL:"), { responsive: "resize", staffwidth: 420, paddingtop: 6, paddingbottom: 6 });
+    abcjs.renderAbc(paper, pairAbc(p), { responsive: "resize", staffwidth: Math.max(300, Math.min(520, paper.clientWidth / 1.05)), add_classes: true, paddingtop: 6, paddingbottom: 0 });
+    if (!m) return;
+    for (const [v, list] of [["0", m.right], ["1", m.left]] as const) {
+      paper.querySelectorAll(`.abcjs-note.abcjs-v${v}`).forEach((n, k) => {
+        const ok = list[k];
+        if (ok !== null && ok !== undefined) n.classList.add(ok ? "th-right" : "th-miss");
+      });
+    }
   }
 
-  const COUNT_BEATS = 4;
+  let starting = false;
   async function start() {
-    played = ratio;
-    playedHands = hands;
+    if (starting) return;
+    starting = true;
+    played = level;
     beatSec = 60 / bpm;
-    graded = 0;
-    clean = 0;
+    turn = 0;
+    showTurn = 0;
+    bars = 0;
     taps = [];
     endWhy = "";
+    marks = null;
     newBest = false;
     lagSet = false;
     counting = true;
-    await loadClicks();
+    pairs = [makePair(played)];
+    try {
+      await loadClicks();
+    } finally {
+      starting = false;
+    }
     phase = "play";
     await tick();
-    drawPattern();
     const ctx = gameAudio();
     toPage = audioToPage(ctx);
-    const t0 = ctx.currentTime + 0.4;
-    countFrom = t0;
-    countLeft = COUNT_BEATS;
-    sounds = [bookClicks({ start: t0, beats: COUNT_BEATS, beatSec, beatsPerBar: COUNT_BEATS, sound: "tick" })];
-    countClicks = Array.from({ length: COUNT_BEATS }, (_, k) => toPage(t0 + k * beatSec));
-    countUntil = toPage(t0 + COUNT_BEATS * beatSec) - 0.4 * beatSec * 1000;
-    beatAt = [t0 + COUNT_BEATS * beatSec];
-    bookBeat(beatAt[0]!);
+    t0 = ctx.currentTime + 0.4;
+    sounds = [];
+    bookTurn(0);
     raf = requestAnimationFrame(frame);
   }
 
-  /** One beat: a click, and the pattern under it when the guide is on (the hands being played only). */
-  function bookBeat(at: number) {
-    sounds.push(bookClicks({ start: at, beats: 1, beatSec, beatsPerBar: 1, sound: "tick", volume: 0.4 }));
-    if (!guide) return;
-    if (playedHands !== "left") sounds.push(bookHits({ times: handOnsets(played.right, beatSec).map((s) => at + s), volume: 0.5, level: "downbeat" }));
-    if (playedHands !== "right") sounds.push(bookHits({ times: handOnsets(played.left, beatSec).map((s) => at + s), volume: 0.5, level: "beat" }));
+  /** A turn's clicks (the count-in's, then the bar's) and, with the guide on, its two lines on the woodblock. */
+  function bookTurn(k: number) {
+    sounds.push(bookClicks({ start: countAt(k), beats: COUNT_BEATS, beatSec, beatsPerBar: COUNT_BEATS, sound: "tick" }));
+    sounds.push(bookClicks({ start: barAt(k), beats: BAR_BEATS, beatSec, beatsPerBar: BAR_BEATS, sound: "tick", volume: 0.45 }));
+    const p = pairs[k];
+    if (!guide || !p) return;
+    sounds.push(bookHits({ times: p.right.onsets.map((o) => barAt(k) + o * beatSec), volume: 0.5, level: "downbeat" }));
+    sounds.push(bookHits({ times: p.left.onsets.map((o) => barAt(k) + o * beatSec), volume: 0.5, level: "beat" }));
   }
 
   function frame() {
     if (phase !== "play") return;
     const now = gameAudio().currentTime;
-    const last = beatAt[beatAt.length - 1]!;
-    if (now >= last - 0.15) {
-      beatAt = [...beatAt, last + beatSec];
-      bookBeat(last + beatSec);
+    // The next turn: its lines made and its clicks booked a little ahead.
+    if (pairs.length === turn + 1 && now >= countAt(turn + 1) - 0.3) {
+      pairs = [...pairs, makePair(played)];
+      bookTurn(turn + 1);
     }
-    if (counting) countLeft = Math.max(1, Math.min(COUNT_BEATS, COUNT_BEATS - Math.floor((now - countFrom) / beatSec)));
-    if (now >= beatAt[0]!) {
-      counting = false;
-      if (!lagSet) setLag();
-    }
-    // A beat is graded once the next one's early taps have had their chance.
+    const k = Math.max(0, Math.floor((now - t0) / (TURN_BEATS * beatSec)));
+    if (k !== showTurn && pairs[k]) showTurn = k;
+    word = countWord(now, countAt(k), beatSec);
+    counting = now < barAt(k);
+    if (!counting && !lagSet) setLag();
+    // The bar is graded once its last notes' late taps have had their chance.
+    const p = pairs[turn]!;
     const beatMs = beatSec * 1000;
-    const w = Math.max(twoHandsWindowMs(played.right, beatMs), twoHandsWindowMs(played.left, beatMs));
-    while (graded < beatAt.length - 1 && toPage(now) > toPage(beatAt[graded + 1]!) + w + 30) {
-      if (!gradeOne(graded)) return;
-      graded++;
+    const w = Math.max(handWindowMs(p.right.onsets, beatMs), handWindowMs(p.left.onsets, beatMs));
+    // Taps are judged with this device's lag taken off, so the last of them may come that much later.
+    if (performance.now() > toPage(countAt(turn + 1)) + w + Math.max(0, lagMs) + 30) {
+      if (!gradeTurn()) return;
+      turn++;
     }
     raf = requestAnimationFrame(frame);
   }
 
   function setLag() {
     lagSet = true;
-    const counted = taps.filter((t) => t.t < countUntil).map((t) => t.t);
-    lagMs = countInLag(counted, countClicks, beatSec * 1000).lag ?? $tuner.tapLatencyMs ?? 0;
-    taps = taps.filter((t) => t.t >= countUntil);
+    const clicks = Array.from({ length: COUNT_BEATS }, (_, k) => toPage(t0 + k * beatSec));
+    const counted = taps.filter((t) => t.t < toPage(barAt(0)) - 0.4 * beatSec * 1000).map((t) => t.t);
+    lagMs = countInLag(counted, clicks, beatSec * 1000).lag ?? $tuner.tapLatencyMs ?? 0;
   }
 
-  function gradeOne(i: number): boolean {
+  function gradeTurn(): boolean {
+    const p = pairs[turn]!;
     const beatMs = beatSec * 1000;
-    const from = toPage(beatAt[i]!);
-    // A tap belongs to the beat it is nearest the notes of: a little before the beat to a little before the next.
-    const early = Math.min(twoHandsWindowMs(played.right, beatMs), twoHandsWindowMs(played.left, beatMs));
-    const mine = taps.map((t) => ({ ...t, at: t.t - lagMs - from })).filter((t) => t.at >= -early && t.at < beatMs - early);
-    const r = gradeBeat(played, playedHands, beatMs, { right: mine.filter((t) => t.hand === "right").map((t) => t.at), left: mine.filter((t) => t.hand === "left").map((t) => t.at) });
-    taps = taps.filter((t) => t.t - lagMs - from >= beatMs - early);
+    const from = toPage(barAt(turn));
+    const barMs = BAR_BEATS * beatMs;
+    const take = (hand: "right" | "left") => {
+      const w = handWindowMs(p[hand].onsets, beatMs);
+      return taps.filter((t) => t.hand === hand).map((t) => t.t - lagMs - from).filter((at) => at >= -w && at < barMs - w);
+    };
+    const r = gradeBar(p, beatMs, { right: take("right"), left: take("left") });
+    // Taps up to here are spent; the next bar's early ones stay.
+    taps = taps.filter((t) => t.t - lagMs - from >= barMs - Math.max(handWindowMs(p.right.onsets, beatMs), handWindowMs(p.left.onsets, beatMs)));
     if (r.ok) {
-      clean++;
-      // One hand learnt: on to the next step.
-      if (playedHands !== "both" && clean >= HAND_GOAL) {
-        end("");
-        return false;
-      }
+      bars++;
       return true;
     }
-    const why = (h: "right" | "left", res: typeof r.right) => {
-      if (!res) return "";
+    const why = (h: "right" | "left") => {
+      const res = r[h];
       const missed = res.marks.filter((m) => m.tapMs === null).length;
       if (missed) return `The ${h} hand missed ${missed === 1 ? "a note" : `${missed} notes`}.`;
       if (res.extras.length) return `The ${h} hand tapped where there was no note.`;
       return "";
     };
-    const stray = playedHands === "right" ? "The left hand tapped: this round is the right hand alone." : playedHands === "left" ? "The right hand tapped: this round is the left hand alone." : "";
-    end(why("right", r.right) || why("left", r.left) || stray);
+    showTurn = turn;
+    marks = { right: r.right.marks.map((m) => m.tapMs !== null), left: r.left.marks.map((m) => m.tapMs !== null) };
+    end(why("right") || why("left"));
     return false;
   }
 
@@ -169,17 +191,18 @@
     cancelAnimationFrame(raf);
     for (const s of sounds) s.stop();
     sounds = [];
+    word = null;
     endWhy = why;
     phase = "done";
-    if (playedHands === "both") {
-      newBest = recordBest("two-hands", clean, `${clean} ${clean === 1 ? "beat" : "beats"} of ${ratioName(played)}`);
-      best = readBest("two-hands");
-    }
+    newBest = recordBest("two-hands", bars, `${bars} ${bars === 1 ? "bar" : "bars"}, ${TWO_LEVELS[played]!.name.toLowerCase()}`);
+    best = readBest("two-hands");
   }
   function stop() {
     cancelAnimationFrame(raf);
     for (const s of sounds) s.stop();
     sounds = [];
+    word = null;
+    marks = null;
     phase = "setup";
   }
   onDestroy(stop);
@@ -202,10 +225,7 @@
   function onVisibility() {
     if (document.hidden && phase === "play") stop();
   }
-  /** The next step after a clean run of the hand just played. */
-  $: nextHands = playedHands === "right" ? "left" : playedHands === "left" ? "both" : null;
-  /** A hand just learnt: its next step is the main button. */
-  $: showNext = phase === "done" && !!nextHands && endWhy === "";
+  const beatsOf = (p: Pair | undefined, h: "right" | "left") => (p ? p[h].onsets.map((o) => o.toFixed(3)).join(",") : "");
 </script>
 
 <svelte:window on:keydown={onKey} />
@@ -215,58 +235,47 @@
   <section class="sr-panel bg-sr-raise p-4 sm:p-6 flex flex-col gap-4">
     {#if phase === "play"}
       <div class="flex items-center justify-between text-sr-ink">
-        <span class="font-display text-2xl font-bold" data-two-clean>{clean} <span class="text-base font-normal text-sr-muted">{clean === 1 ? "beat" : "beats"}</span></span>
-        <span class="font-bold">{ratioName(played)} · {playedHands === "both" ? "both hands" : `${playedHands} hand`}</span>
+        <span class="font-display text-2xl font-bold" data-two-clean>{bars} <span class="text-base font-normal text-sr-muted">{bars === 1 ? "bar" : "bars"}</span></span>
+        <span class="font-bold">{TWO_LEVELS[played]?.name}</span>
         <button class="sr-btn-quiet flex items-center gap-1.5" on:click={stop}><Square size={14} aria-hidden="true" />Stop</button>
       </div>
-      <div class="text-center" aria-live="polite" data-two-status={counting ? "count" : "play"}>
-        {#if counting}
-          <p class="count font-display font-bold text-sr-action" data-two-count>{countLeft}</p>
-          <p class="text-sm text-sr-muted">Tap the clicks with either hand</p>
-        {:else}
-          <p class="count font-display font-bold text-sr-ink">Play</p>
-          <p class="text-sm text-sr-muted">{playedHands === "both" ? "Both hands" : playedHands === "right" ? "Right hand only" : "Left hand only"}</p>
-        {/if}
+      <div data-two-status={counting ? "count" : "play"}>
+        <CountIn {word} idle={counting ? "Read the two lines while it counts in." : "Play: right hand on top, left hand below."} />
       </div>
     {:else if phase === "done"}
       <div class="text-center flex flex-col items-center gap-1" data-two-result>
-        <p class="sr-label">{endWhy ? "Run over" : "Learnt"}</p>
-        <p class="font-display text-5xl font-bold text-sr-ink" data-two-score>{clean} {clean === 1 ? "beat" : "beats"}</p>
-        <p class="text-sr-ink-2">{endWhy || `${HAND_GOAL} clean beats with the ${playedHands} hand. Now the ${nextHands === "both" ? "two together" : "left hand"}.`}</p>
+        <p class="sr-label">Run over</p>
+        <p class="font-display text-5xl font-bold text-sr-ink" data-two-score>{bars} {bars === 1 ? "bar" : "bars"}</p>
+        <p class="text-sr-ink-2">{endWhy}{marks ? " The last bar is below: blue notes were played, red ones missed." : ""}</p>
         {#if newBest}<p class="font-bold text-sr-mint-ink bg-sr-mint rounded-full px-4 py-1">New best!</p>{/if}
       </div>
     {/if}
-    <div class="paper" bind:this={paper} aria-label="The pattern: {ratioName(ratio)}, right hand on top"></div>
+    <div class="paper-wrap">
+      <div class="paper" bind:this={paper} aria-label="Two lines of rhythm: the right hand on top, the left below" data-two-right={beatsOf(shown, "right")} data-two-left={beatsOf(shown, "left")}></div>
+    </div>
     {#if phase === "play"}
       <div class="pads">
-        <button type="button" class="pad" data-state={down.left ? "down" : playedHands === "right" ? "rest" : "on"} on:pointerdown|preventDefault={() => tap("left")} data-pad="left">
+        <button type="button" class="pad" data-state={down.left ? "down" : "on"} on:pointerdown|preventDefault={() => tap("left")} data-pad="left">
           <b>L</b><span>F key</span>
         </button>
-        <button type="button" class="pad" data-state={down.right ? "down" : playedHands === "left" ? "rest" : "on"} on:pointerdown|preventDefault={() => tap("right")} data-pad="right">
+        <button type="button" class="pad" data-state={down.right ? "down" : "on"} on:pointerdown|preventDefault={() => tap("right")} data-pad="right">
           <b>R</b><span>J key</span>
         </button>
       </div>
     {:else}
       <p class="text-sr-muted text-sm text-center max-w-xl mx-auto leading-relaxed">
-        Learn each hand ({HAND_GOAL} clean beats), then put them together: the left hand on F, the right on J (or the pads).
-        A bar of clicks first: tap along with either hand. One miss ends the run.
+        Two lines of rhythm, one for each hand: the top line with the right hand on J, the bottom line with the left hand
+        on F (or the pads). Each bar is counted in, 1, 2, Ready, Go, with the next lines already up. One miss ends the run.
       </p>
       <div class="game-opts" style="--game-label-w: 5.75rem">
-        <div class="game-row" role="group" aria-label="Pattern">
-          <span class="game-row-label">Pattern</span>
+        <div class="game-row" role="group" aria-label="Level">
+          <span class="game-row-label">Level</span>
           <div class="game-row-choices">
-            {#each RATIOS as r, i}
-              <button type="button" class="sr-tok" class:sr-on={level === i} aria-pressed={level === i} on:click={() => (level = i)} data-ratio={i}>{ratioName(r)}</button>
+            {#each TWO_LEVELS as l, i}
+              <button type="button" class="sr-tok" class:sr-on={level === i} aria-pressed={level === i} on:click={() => (level = i)} data-level={i}>{i + 1}. {l.name}</button>
             {/each}
           </div>
-        </div>
-        <div class="game-row" role="group" aria-label="Hands">
-          <span class="game-row-label">Hands</span>
-          <div class="game-row-choices">
-            {#each HANDS as [h, label]}
-              <button type="button" class="sr-tok" class:sr-on={hands === h} aria-pressed={hands === h} on:click={() => (hands = h)} data-hands={h}>{label}</button>
-            {/each}
-          </div>
+          <p class="game-row-help">{TWO_LEVELS[level]?.detail}</p>
         </div>
         <div class="game-row" role="group" aria-label="Tempo">
           <span class="game-row-label">Tempo</span>
@@ -277,34 +286,35 @@
           </div>
         </div>
         <div class="game-row">
-          <label class="game-check game-row-offset"><input type="checkbox" bind:checked={guide} /> Play the pattern under me</label>
+          <label class="game-check game-row-offset"><input type="checkbox" bind:checked={guide} /> Play the rhythms with me (woodblock)</label>
         </div>
       </div>
       <div class="flex flex-wrap gap-2 justify-center items-center pt-1">
-        {#if showNext}
-          <button class="sr-btn game-start" on:click={() => { hands = nextHands ?? hands; start(); }}><Play size={18} aria-hidden="true" />Next: {nextHands === "both" ? "both hands" : "left hand"}</button>
-        {/if}
-        <button class="flex items-center gap-2" class:sr-btn={!showNext} class:game-start={!showNext} class:sr-btn-quiet={showNext} on:click={start} data-two-start>
+        <button class="sr-btn game-start flex items-center gap-2" on:click={start} data-two-start>
           {#if phase === "done"}<RotateCcw size={18} aria-hidden="true" />Play again{:else}<Play size={18} aria-hidden="true" />Start{/if}
         </button>
       </div>
-      {#if best}<p class="text-sm text-sr-muted text-center">Your best with both hands: {best.label}</p>{/if}
+      {#if best}<p class="text-sm text-sr-muted text-center">Your best: {best.label}</p>{/if}
     {/if}
   </section>
 </div>
 
 <style>
-  .count { font-size: 3rem; line-height: 1; }
+  .paper-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 36rem;
+    margin: 0 auto;
+  }
   .paper {
     background: var(--sr-paper);
     border: 1px solid var(--sr-hairline-2);
     border-radius: 20px;
     color: var(--sr-bar);
     padding: 0.35rem 0.75rem;
-    width: 100%;
-    max-width: 30rem;
-    margin: 0 auto;
   }
+  .paper :global(.th-right path) { fill: var(--sr-action); }
+  .paper :global(.th-miss path) { fill: var(--sr-danger); }
   .pads {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -331,10 +341,6 @@
   .pad span {
     font-size: 0.8rem;
     opacity: 0.8;
-  }
-  .pad[data-state="rest"] {
-    background: var(--sr-track);
-    color: var(--sr-muted);
   }
   .pad[data-state="down"] {
     background: var(--sr-mint-ink);
