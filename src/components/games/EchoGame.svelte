@@ -311,22 +311,26 @@
     {/if}
 
     <section class="flex flex-col gap-4">
-      <p class="text-sr-ink-2 text-center">
+      <p class="text-sr-muted text-sm text-center max-w-xl mx-auto leading-relaxed">
         Listen to a bar on the woodblock, then tap it back in the next bar while the click keeps going. Space, any key, or
         the pad. One miss ends the run, and every four bars it gets a little faster.
       </p>
       <GameLevels levels={levelCards} selected={levelIndex} game="echo" on:select={(e) => pickLevel(e.detail)}>
         <div slot="custom"><RhythmSetup bind:meters={own.meters} bind:rhythms={own.rhythms} /></div>
+        <div class="game-opts" style="--game-label-w: 8rem">
+          <div class="game-row" role="group" aria-label="Starting tempo">
+            <span class="game-row-label">Starting tempo</span>
+            <div class="game-row-choices">
+              {#each ECHO_TEMPOS as t}
+                <button type="button" class="sr-tok" class:sr-on={startBpm === t} aria-pressed={startBpm === t} on:click={() => (startBpm = t)}>{t}</button>
+              {/each}
+            </div>
+          </div>
+        </div>
       </GameLevels>
-      <fieldset class="flex flex-wrap items-center gap-2 justify-center">
-        <legend class="sr-label w-full text-center mb-2">Starting tempo</legend>
-        {#each ECHO_TEMPOS as t}
-          <button type="button" class="sr-tok" class:sr-on={startBpm === t} aria-pressed={startBpm === t} on:click={() => (startBpm = t)}>{t}</button>
-        {/each}
-      </fieldset>
       {#if problem}<p class="text-center text-sr-danger" role="status">{problem}</p>{/if}
       {#if phase === "setup"}
-        <button class="sr-btn self-center text-lg px-8 flex items-center gap-2" on:click={start} disabled={loading} data-echo-start>
+        <button class="sr-btn game-start" on:click={start} disabled={loading} data-echo-start>
           <Play size={18} aria-hidden="true" />{loading ? "Writing rhythms…" : "Start"}
         </button>
         {#if best}<p class="text-sm text-sr-muted text-center">Your best: {best.label}</p>{/if}

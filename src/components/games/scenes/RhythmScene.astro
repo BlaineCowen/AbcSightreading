@@ -1,0 +1,226 @@
+---
+/**
+ * Tap the rhythm card scene: two bars on a one-line percussion staff with a
+ * calm playback cursor gliding across as each note lights blue in turn.
+ */
+---
+
+<svg
+  class="scene"
+  viewBox="0 0 340 104"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+  aria-hidden="true"
+>
+  <!-- Staff line and barlines -->
+  <line x1="20" y1="62" x2="320" y2="62" class="staff" />
+  <line x1="196" y1="45" x2="196" y2="79" class="barline" />
+  <line x1="315" y1="45" x2="315" y2="79" class="barline" />
+  <line x1="320" y1="45" x2="320" y2="79" class="barline-end" />
+
+  <!-- Percussion clef + 4/4 time signature -->
+  <rect x="26" y="53" width="3.5" height="18" rx="1.4" class="ink-fill" />
+  <rect x="33" y="53" width="3.5" height="18" rx="1.4" class="ink-fill" />
+  <text x="49" y="59" class="meter" text-anchor="middle">4</text>
+  <text x="49" y="76" class="meter" text-anchor="middle">4</text>
+
+  <!-- Soft moving cursor band + vertical playback cursor -->
+  <g class="cursor">
+    <rect x="-7" y="18" width="14" height="72" rx="7" class="cursor-band" />
+    <line x1="0" y1="20" x2="0" y2="88" class="cursor-line" />
+  </g>
+
+  <!-- Bar 1, beat 1: quarter note -->
+  <g class="note n1">
+    <ellipse cx="78" cy="62" rx="5.8" ry="4.3" transform="rotate(-20 78 62)" />
+    <line x1="83.2" y1="60.5" x2="83.2" y2="29" class="stem" />
+  </g>
+
+  <!-- Bar 1, beat 2: beamed eighth pair -->
+  <g class="beam b1">
+    <line x1="114.2" y1="29" x2="136.2" y2="29" class="beam-bar" />
+  </g>
+  <g class="note n2">
+    <ellipse cx="110" cy="62" rx="5.8" ry="4.3" transform="rotate(-20 110 62)" />
+    <line x1="115.2" y1="60.5" x2="115.2" y2="29" class="stem" />
+  </g>
+  <g class="note n3">
+    <ellipse cx="130" cy="62" rx="5.8" ry="4.3" transform="rotate(-20 130 62)" />
+    <line x1="135.2" y1="60.5" x2="135.2" y2="29" class="stem" />
+  </g>
+
+  <!-- Bar 1, beat 3: quarter note -->
+  <g class="note n4">
+    <ellipse cx="154" cy="62" rx="5.8" ry="4.3" transform="rotate(-20 154 62)" />
+    <line x1="159.2" y1="60.5" x2="159.2" y2="29" class="stem" />
+  </g>
+
+  <!-- Bar 1, beat 4: quarter rest -->
+  <path
+    d="M178 49 L183 55.5 L177.5 62 L183.5 69 C180 68.5 177.5 70.5 178.5 74.5"
+    class="rest"
+  />
+
+  <!-- Bar 2, beat 1: beamed eighth pair -->
+  <g class="beam b2">
+    <line x1="220.2" y1="29" x2="242.2" y2="29" class="beam-bar" />
+  </g>
+  <g class="note n5">
+    <ellipse cx="216" cy="62" rx="5.8" ry="4.3" transform="rotate(-20 216 62)" />
+    <line x1="221.2" y1="60.5" x2="221.2" y2="29" class="stem" />
+  </g>
+  <g class="note n6">
+    <ellipse cx="236" cy="62" rx="5.8" ry="4.3" transform="rotate(-20 236 62)" />
+    <line x1="241.2" y1="60.5" x2="241.2" y2="29" class="stem" />
+  </g>
+
+  <!-- Bar 2, beat 2: quarter note -->
+  <g class="note n7">
+    <ellipse cx="262" cy="62" rx="5.8" ry="4.3" transform="rotate(-20 262 62)" />
+    <line x1="267.2" y1="60.5" x2="267.2" y2="29" class="stem" />
+  </g>
+
+  <!-- Bar 2, beats 3 & 4: half note -->
+  <g class="note n8 half">
+    <ellipse cx="292" cy="62" rx="5.8" ry="4.2" transform="rotate(-20 292 62)" class="half-head" />
+    <line x1="297.2" y1="60.5" x2="297.2" y2="29" class="stem" />
+  </g>
+</svg>
+
+<style>
+  .scene {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .staff {
+    stroke: color-mix(in srgb, var(--sr-bar) 30%, var(--sr-paper));
+    stroke-width: 1.6;
+  }
+  .barline {
+    stroke: color-mix(in srgb, var(--sr-bar) 36%, var(--sr-paper));
+    stroke-width: 1.5;
+  }
+  .barline-end {
+    stroke: color-mix(in srgb, var(--sr-bar) 56%, var(--sr-paper));
+    stroke-width: 2.8;
+  }
+  .ink-fill {
+    fill: var(--sr-bar);
+  }
+  .meter {
+    fill: var(--sr-bar);
+    font-family: var(--sr-font-display);
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .rest {
+    stroke: color-mix(in srgb, var(--sr-bar) 78%, var(--sr-paper));
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+  }
+  .note,
+  .beam {
+    fill: var(--sr-bar);
+    stroke: var(--sr-bar);
+  }
+  .stem {
+    stroke-width: 1.9;
+    stroke-linecap: round;
+  }
+  .beam-bar {
+    stroke-width: 4.5;
+    stroke-linecap: butt;
+  }
+  .half-head {
+    fill: var(--sr-paper);
+    stroke-width: 2.1;
+  }
+  .cursor-band {
+    fill: color-mix(in srgb, var(--sr-action) 16%, var(--sr-paper));
+  }
+  .cursor-line {
+    stroke: var(--sr-action);
+    stroke-width: 3.4;
+    stroke-opacity: 0.55;
+    stroke-linecap: round;
+  }
+
+  .cursor {
+    animation: rh-cursor 6.4s linear infinite;
+  }
+  .n1 { animation: rh-n1 6.4s linear infinite; }
+  .n2, .b1 { animation: rh-n2 6.4s linear infinite; }
+  .n3 { animation: rh-n3 6.4s linear infinite; }
+  .n4 { animation: rh-n4 6.4s linear infinite; }
+  .n5, .b2 { animation: rh-n5 6.4s linear infinite; }
+  .n6 { animation: rh-n6 6.4s linear infinite; }
+  .n7 { animation: rh-n7 6.4s linear infinite; }
+  .n8 { animation: rh-n8 6.4s linear infinite; }
+
+  @keyframes rh-cursor {
+    0% { transform: translateX(68px); opacity: 0; }
+    4% { transform: translateX(74px); opacity: 1; }
+    86% { transform: translateX(306px); opacity: 1; }
+    93% { transform: translateX(312px); opacity: 0; }
+    100% { transform: translateX(68px); opacity: 0; }
+  }
+  @keyframes rh-n1 {
+    0%, 5% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+    6%, 91% { fill: var(--sr-action); stroke: var(--sr-action); }
+    96%, 100% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+  }
+  @keyframes rh-n2 {
+    0%, 16% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+    17%, 91% { fill: var(--sr-action); stroke: var(--sr-action); }
+    96%, 100% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+  }
+  @keyframes rh-n3 {
+    0%, 23% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+    24%, 91% { fill: var(--sr-action); stroke: var(--sr-action); }
+    96%, 100% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+  }
+  @keyframes rh-n4 {
+    0%, 31% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+    32%, 91% { fill: var(--sr-action); stroke: var(--sr-action); }
+    96%, 100% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+  }
+  @keyframes rh-n5 {
+    0%, 53% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+    54%, 91% { fill: var(--sr-action); stroke: var(--sr-action); }
+    96%, 100% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+  }
+  @keyframes rh-n6 {
+    0%, 60% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+    61%, 91% { fill: var(--sr-action); stroke: var(--sr-action); }
+    96%, 100% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+  }
+  @keyframes rh-n7 {
+    0%, 69% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+    70%, 91% { fill: var(--sr-action); stroke: var(--sr-action); }
+    96%, 100% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+  }
+  @keyframes rh-n8 {
+    0%, 79% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+    80%, 91% { fill: var(--sr-action); stroke: var(--sr-action); }
+    96%, 100% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cursor,
+    .note,
+    .beam {
+      animation: none;
+    }
+    .cursor {
+      transform: translateX(154px);
+      opacity: 1;
+    }
+    .n1, .n2, .n3, .n4, .b1 {
+      fill: var(--sr-action);
+      stroke: var(--sr-action);
+    }
+  }
+</style>

@@ -701,3 +701,12 @@ its spirit, not its names or look:
   the cards. Found while checking: `check-games.ts GAME=solo` fails "the catch
   is a pop-up and the page does not scroll (332 -> 300)" with or without
   these changes (the Catch the tune file from before them fails the same).
+
+## Blaine's notes on the new games, and the fixes (15 December 2026)
+
+He found the games "awful". What he asked for, and what changed:
+
+- **Tempo Climb scrolls** ("it doesn't give you any time to look at the new music... continuously flowing"). It is now one endless staff, not 8-note lines that swap. abcjs draws the clef, the key and the staff once, with every note of the pool on it as a pattern. The patterns come off the staff, and each note to read is a copy of its pattern in one `<g>` strip that moves by a transform every frame. The position comes from `beatPosAt` in tempo-climb.ts. A note enters the blue "now" band as its beat starts and leaves it as its beat ends, which is the deadline (the clip starts at the band). Notes are made as they go. Under reduced motion it steps once a beat. `lineAbc` and `LINE_NOTES` stay because the tests use them.
+- **The cards on /games show each game** ("they don't look different at all"). They are drawn by Gemini Neon through Antigravity, as he asked. There is one static SVG and CSS scene for each game in `src/components/games/scenes/`, picked by `GameScene.astro`. There is no abcjs and no island, so nothing draws after load. Each scene has a still frame under reduced motion. `GamePreview.svelte` is now unused.
+- **The setup screens** ("the options just look terrible and the levels and customize buttons look really bad") were also restyled by Gemini Neon. They use one shared look in globals.css (`.game-opts`, `.game-row`, `.game-row-label`, `.game-row-choices`, `.game-row-help`, `.game-start`), and the duplicated local `.row` styles are gone. GameLevels became a compact segmented switch with quieter level tiles. Tap the rhythm's own file was not touched (it has Blaine's uncommitted cursor work).
+- **Two Hands** has a big 4, 3, 2, 1 countdown during the count-in (`data-two-count`), and the pattern is stretched across its box.

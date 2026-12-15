@@ -45,6 +45,9 @@
   let graded = 0;
   let clean = 0;
   let counting = true;
+  /** The count-in's beats left, shown big (4, 3, 2, 1), then the hands play. */
+  let countLeft = 4;
+  let countFrom = 0;
   let raf = 0;
   let sounds: { stop(): void }[] = [];
   let taps: { t: number; hand: "left" | "right" }[] = [];
@@ -63,7 +66,7 @@
   $: ratio, paper && drawPattern();
   function drawPattern() {
     if (!paper) return;
-    abcjs.renderAbc(paper, twoHandsAbc(ratio), { responsive: "resize", staffwidth: 420, paddingtop: 6, paddingbottom: 6 });
+    abcjs.renderAbc(paper, twoHandsAbc(ratio).replace("\nL:", "\n%%stretchlast 1\nL:"), { responsive: "resize", staffwidth: 420, paddingtop: 6, paddingbottom: 6 });
   }
 
   const COUNT_BEATS = 4;
@@ -85,6 +88,8 @@
     const ctx = gameAudio();
     toPage = audioToPage(ctx);
     const t0 = ctx.currentTime + 0.4;
+    countFrom = t0;
+    countLeft = COUNT_BEATS;
     sounds = [bookClicks({ start: t0, beats: COUNT_BEATS, beatSec, beatsPerBar: COUNT_BEATS, sound: "tick" })];
     countClicks = Array.from({ length: COUNT_BEATS }, (_, k) => toPage(t0 + k * beatSec));
     countUntil = toPage(t0 + COUNT_BEATS * beatSec) - 0.4 * beatSec * 1000;
@@ -109,6 +114,7 @@
       beatAt = [...beatAt, last + beatSec];
       bookBeat(last + beatSec);
     }
+    if (counting) countLeft = Math.max(1, Math.min(COUNT_BEATS, COUNT_BEATS - Math.floor((now - countFrom) / beatSec)));
     if (now >= beatAt[0]!) {
       counting = false;
       if (!lagSet) setLag();
@@ -213,9 +219,15 @@
         <span class="font-bold">{ratioName(played)} · {playedHands === "both" ? "both hands" : `${playedHands} hand`}</span>
         <button class="sr-btn-quiet flex items-center gap-1.5" on:click={stop}><Square size={14} aria-hidden="true" />Stop</button>
       </div>
-      <p class="text-center font-display text-3xl font-bold" class:text-sr-muted={counting} aria-live="polite" data-two-status={counting ? "count" : "play"}>
-        {counting ? "Tap the clicks with either hand" : "Play"}
-      </p>
+      <div class="text-center" aria-live="polite" data-two-status={counting ? "count" : "play"}>
+        {#if counting}
+          <p class="count font-display font-bold text-sr-action" data-two-count>{countLeft}</p>
+          <p class="text-sm text-sr-muted">Tap the clicks with either hand</p>
+        {:else}
+          <p class="count font-display font-bold text-sr-ink">Play</p>
+          <p class="text-sm text-sr-muted">{playedHands === "both" ? "Both hands" : playedHands === "right" ? "Right hand only" : "Left hand only"}</p>
+        {/if}
+      </div>
     {:else if phase === "done"}
       <div class="text-center flex flex-col items-center gap-1" data-two-result>
         <p class="sr-label">{endWhy ? "Run over" : "Learnt"}</p>
@@ -235,34 +247,44 @@
         </button>
       </div>
     {:else}
-      <p class="text-sr-ink-2 text-center">
+      <p class="text-sr-muted text-sm text-center max-w-xl mx-auto leading-relaxed">
         Learn each hand ({HAND_GOAL} clean beats), then put them together: the left hand on F, the right on J (or the pads).
         A bar of clicks first: tap along with either hand. One miss ends the run.
       </p>
-      <div class="row" role="group" aria-label="Pattern">
-        <span>Pattern</span>
-        {#each RATIOS as r, i}
-          <button type="button" class="sr-tok chip" class:sr-on={level === i} aria-pressed={level === i} on:click={() => (level = i)} data-ratio={i}>{ratioName(r)}</button>
-        {/each}
+      <div class="game-opts" style="--game-label-w: 5.75rem">
+        <div class="game-row" role="group" aria-label="Pattern">
+          <span class="game-row-label">Pattern</span>
+          <div class="game-row-choices">
+            {#each RATIOS as r, i}
+              <button type="button" class="sr-tok" class:sr-on={level === i} aria-pressed={level === i} on:click={() => (level = i)} data-ratio={i}>{ratioName(r)}</button>
+            {/each}
+          </div>
+        </div>
+        <div class="game-row" role="group" aria-label="Hands">
+          <span class="game-row-label">Hands</span>
+          <div class="game-row-choices">
+            {#each HANDS as [h, label]}
+              <button type="button" class="sr-tok" class:sr-on={hands === h} aria-pressed={hands === h} on:click={() => (hands = h)} data-hands={h}>{label}</button>
+            {/each}
+          </div>
+        </div>
+        <div class="game-row" role="group" aria-label="Tempo">
+          <span class="game-row-label">Tempo</span>
+          <div class="game-row-choices">
+            {#each TWO_HANDS_TEMPOS as t}
+              <button type="button" class="sr-tok" class:sr-on={bpm === t} aria-pressed={bpm === t} on:click={() => (bpm = t)}>♩ = {t}</button>
+            {/each}
+          </div>
+        </div>
+        <div class="game-row">
+          <label class="game-check game-row-offset"><input type="checkbox" bind:checked={guide} /> Play the pattern under me</label>
+        </div>
       </div>
-      <div class="row" role="group" aria-label="Hands">
-        <span>Hands</span>
-        {#each HANDS as [h, label]}
-          <button type="button" class="sr-tok chip" class:sr-on={hands === h} aria-pressed={hands === h} on:click={() => (hands = h)} data-hands={h}>{label}</button>
-        {/each}
-      </div>
-      <div class="row" role="group" aria-label="Tempo">
-        <span>Tempo</span>
-        {#each TWO_HANDS_TEMPOS as t}
-          <button type="button" class="sr-tok chip" class:sr-on={bpm === t} aria-pressed={bpm === t} on:click={() => (bpm = t)}>♩ = {t}</button>
-        {/each}
-      </div>
-      <label class="flex items-center gap-2 text-sr-ink"><input type="checkbox" bind:checked={guide} /> Play the pattern under me</label>
-      <div class="flex flex-wrap gap-2 justify-center items-center">
+      <div class="flex flex-wrap gap-2 justify-center items-center pt-1">
         {#if showNext}
-          <button class="sr-btn flex items-center gap-1.5" on:click={() => { hands = nextHands ?? hands; start(); }}><Play size={16} aria-hidden="true" />Next: {nextHands === "both" ? "both hands" : "left hand"}</button>
+          <button class="sr-btn game-start" on:click={() => { hands = nextHands ?? hands; start(); }}><Play size={18} aria-hidden="true" />Next: {nextHands === "both" ? "both hands" : "left hand"}</button>
         {/if}
-        <button class="text-lg px-8 flex items-center gap-2" class:sr-btn={!showNext} class:sr-btn-quiet={showNext} on:click={start} data-two-start>
+        <button class="flex items-center gap-2" class:sr-btn={!showNext} class:game-start={!showNext} class:sr-btn-quiet={showNext} on:click={start} data-two-start>
           {#if phase === "done"}<RotateCcw size={18} aria-hidden="true" />Play again{:else}<Play size={18} aria-hidden="true" />Start{/if}
         </button>
       </div>
@@ -272,11 +294,16 @@
 </div>
 
 <style>
+  .count { font-size: 3rem; line-height: 1; }
   .paper {
     background: var(--sr-paper);
+    border: 1px solid var(--sr-hairline-2);
     border-radius: 20px;
     color: var(--sr-bar);
-    padding: 0 8px;
+    padding: 0.35rem 0.75rem;
+    width: 100%;
+    max-width: 30rem;
+    margin: 0 auto;
   }
   .pads {
     display: grid;
@@ -316,16 +343,5 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .pad { transition: none; }
-  }
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-  }
-  .row > span {
-    font-weight: 700;
-    min-width: 5.5rem;
-    color: var(--sr-ink);
   }
 </style>

@@ -1,0 +1,199 @@
+---
+/**
+ * Catch the tune card scene: the solfège column grid (rows mi, re, do in their
+ * colours, columns 1 to 5), cells filling in one by one as a tune climbs.
+ */
+const cols = [0, 1, 2, 3, 4];
+const colX = (c: number) => 46 + c * 57;
+const cellW = 50;
+const cellH = 21;
+const rowY = { mi: 21, re: 47, do: 73 };
+---
+
+<svg
+  class="scene"
+  viewBox="0 0 340 104"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+  aria-hidden="true"
+>
+  <!-- Column numbers 1 to 5 -->
+  {cols.map((c) => (
+    <text x={colX(c) + cellW / 2} y="14" class={`col-num cn${c + 1}`} text-anchor="middle">
+      {c + 1}
+    </text>
+  ))}
+
+  <!-- Row labels: mi (top), re (middle), do (bottom) -->
+  <text x="36" y={rowY.mi + 15} class="row-label lbl-mi" text-anchor="end">mi</text>
+  <text x="36" y={rowY.re + 15} class="row-label lbl-re" text-anchor="end">re</text>
+  <text x="36" y={rowY.do + 15} class="row-label lbl-do" text-anchor="end">do</text>
+
+  <!-- Empty grid cells (3 rows x 5 cols) -->
+  {[rowY.mi, rowY.re, rowY.do].map((y) =>
+    cols.map((c) => (
+      <rect x={colX(c)} y={y} width={cellW} height={cellH} rx="6" class="cell-empty" />
+    ))
+  )}
+
+  <!-- Filled cells along the climbing tune: do (1) -> re (2) -> mi (3) -> re (4) -> mi (5) -->
+  <g class="pick p1">
+    <rect x={colX(0)} y={rowY.do} width={cellW} height={cellH} rx="6" class="fill-do" />
+    <text x={colX(0) + cellW / 2} y={rowY.do + 14.8} class="cell-txt txt-light" text-anchor="middle">do</text>
+  </g>
+  <g class="pick p2">
+    <rect x={colX(1)} y={rowY.re} width={cellW} height={cellH} rx="6" class="fill-re" />
+    <text x={colX(1) + cellW / 2} y={rowY.re + 14.8} class="cell-txt txt-light" text-anchor="middle">re</text>
+  </g>
+  <g class="pick p3">
+    <rect x={colX(2)} y={rowY.mi} width={cellW} height={cellH} rx="6" class="fill-mi" />
+    <text x={colX(2) + cellW / 2} y={rowY.mi + 14.8} class="cell-txt txt-mi" text-anchor="middle">mi</text>
+  </g>
+  <g class="pick p4">
+    <rect x={colX(3)} y={rowY.re} width={cellW} height={cellH} rx="6" class="fill-re" />
+    <text x={colX(3) + cellW / 2} y={rowY.re + 14.8} class="cell-txt txt-light" text-anchor="middle">re</text>
+  </g>
+  <g class="pick p5">
+    <rect x={colX(4)} y={rowY.mi} width={cellW} height={cellH} rx="6" class="fill-mi" />
+    <text x={colX(4) + cellW / 2} y={rowY.mi + 14.8} class="cell-txt txt-mi" text-anchor="middle">mi</text>
+  </g>
+
+  <!-- Active column blue outline (steps across columns 1 to 5) -->
+  <rect x="43" y="18" width="56" height="79" rx="9" class="col-frame" />
+</svg>
+
+<style>
+  .scene {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .col-num {
+    fill: color-mix(in srgb, var(--sr-bar) 48%, var(--sr-paper));
+    font-family: var(--sr-font-body);
+    font-size: 10.5px;
+    font-weight: 800;
+  }
+  .row-label {
+    font-family: var(--sr-font-display);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .lbl-do {
+    fill: var(--sr-danger);
+  }
+  .lbl-re {
+    fill: color-mix(in srgb, var(--sr-danger) 56%, var(--sr-brass));
+  }
+  .lbl-mi {
+    fill: var(--sr-brass);
+  }
+  .cell-empty {
+    fill: var(--sr-paper);
+    stroke: color-mix(in srgb, var(--sr-bar) 18%, var(--sr-paper));
+    stroke-width: 1.4;
+  }
+  .fill-do {
+    fill: color-mix(in srgb, var(--sr-danger) 78%, var(--sr-peach));
+  }
+  .fill-re {
+    fill: color-mix(in srgb, var(--sr-danger) 44%, var(--sr-butter));
+  }
+  .fill-mi {
+    fill: color-mix(in srgb, var(--sr-brass) 26%, var(--sr-butter));
+  }
+  .cell-txt {
+    font-family: var(--sr-font-body);
+    font-size: 11px;
+    font-weight: 800;
+  }
+  .txt-light {
+    fill: var(--sr-paper);
+  }
+  .txt-mi {
+    fill: var(--sr-butter-ink);
+  }
+  .col-frame {
+    fill: none;
+    stroke: var(--sr-action);
+    stroke-width: 2.4;
+    animation: ct-frame 6.8s ease-in-out infinite;
+  }
+
+  .p1 { opacity: 1; }
+  .p2 { animation: ct-p2 6.8s ease-in-out infinite; }
+  .p3 { animation: ct-p3 6.8s ease-in-out infinite; }
+  .p4 { animation: ct-p4 6.8s ease-in-out infinite; }
+  .p5 { animation: ct-p5 6.8s ease-in-out infinite; }
+
+  .cn1 { animation: ct-cn1 6.8s linear infinite; }
+  .cn2 { animation: ct-cn2 6.8s linear infinite; }
+  .cn3 { animation: ct-cn3 6.8s linear infinite; }
+  .cn4 { animation: ct-cn4 6.8s linear infinite; }
+  .cn5 { animation: ct-cn5 6.8s linear infinite; }
+
+  @keyframes ct-frame {
+    0%, 14% { transform: translateX(0px); opacity: 1; }
+    18%, 31% { transform: translateX(57px); opacity: 1; }
+    35%, 48% { transform: translateX(114px); opacity: 1; }
+    52%, 65% { transform: translateX(171px); opacity: 1; }
+    69%, 85% { transform: translateX(228px); opacity: 1; }
+    90%, 96% { transform: translateX(228px); opacity: 0; }
+    100% { transform: translateX(0px); opacity: 1; }
+  }
+  @keyframes ct-p2 {
+    0%, 17% { opacity: 0; }
+    22%, 90% { opacity: 1; }
+    96%, 100% { opacity: 0; }
+  }
+  @keyframes ct-p3 {
+    0%, 34% { opacity: 0; }
+    39%, 90% { opacity: 1; }
+    96%, 100% { opacity: 0; }
+  }
+  @keyframes ct-p4 {
+    0%, 51% { opacity: 0; }
+    56%, 90% { opacity: 1; }
+    96%, 100% { opacity: 0; }
+  }
+  @keyframes ct-p5 {
+    0%, 68% { opacity: 0; }
+    73%, 90% { opacity: 1; }
+    96%, 100% { opacity: 0; }
+  }
+
+  @keyframes ct-cn1 {
+    0%, 16% { fill: var(--sr-action); }
+    18%, 100% { fill: color-mix(in srgb, var(--sr-bar) 48%, var(--sr-paper)); }
+  }
+  @keyframes ct-cn2 {
+    0%, 16% { fill: color-mix(in srgb, var(--sr-bar) 48%, var(--sr-paper)); }
+    18%, 33% { fill: var(--sr-action); }
+    35%, 100% { fill: color-mix(in srgb, var(--sr-bar) 48%, var(--sr-paper)); }
+  }
+  @keyframes ct-cn3 {
+    0%, 33% { fill: color-mix(in srgb, var(--sr-bar) 48%, var(--sr-paper)); }
+    35%, 50% { fill: var(--sr-action); }
+    52%, 100% { fill: color-mix(in srgb, var(--sr-bar) 48%, var(--sr-paper)); }
+  }
+  @keyframes ct-cn4 {
+    0%, 50% { fill: color-mix(in srgb, var(--sr-bar) 48%, var(--sr-paper)); }
+    52%, 67% { fill: var(--sr-action); }
+    69%, 100% { fill: color-mix(in srgb, var(--sr-bar) 48%, var(--sr-paper)); }
+  }
+  @keyframes ct-cn5 {
+    0%, 67% { fill: color-mix(in srgb, var(--sr-bar) 48%, var(--sr-paper)); }
+    69%, 89% { fill: var(--sr-action); }
+    91%, 100% { fill: color-mix(in srgb, var(--sr-bar) 48%, var(--sr-paper)); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .col-frame, .pick, .col-num {
+      animation: none;
+    }
+    .p1, .p2, .p3 { opacity: 1; }
+    .p4, .p5 { opacity: 0; }
+    .col-frame { transform: translateX(171px); opacity: 1; }
+    .cn4 { fill: var(--sr-action); }
+  }
+</style>

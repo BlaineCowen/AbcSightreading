@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * Tempo Climb (tempo-climb.ts has the rules and the why): a line of notes
-   * and a click; name each note before its beat is over, one note ahead at
+   * Tempo Climb (tempo-climb.ts has the rules and the why): an endless staff
+   * sliding right to left past a "now" band, and a click; name each note before its beat is over, one note ahead at
    * most. Every right name, the tempo climbs; a wrong name or a missed beat
    * ends the run. Note Rain's notes, clefs, keys and names. Played on this
    * device; the best is kept in this browser (game-best.ts).
@@ -13,10 +13,10 @@
   import StaffPicker from "./StaffPicker.svelte";
   import { gameAudio, loadClicks, bookClicks, playNote, preloadNotes } from "../../lib/games/game-audio";
   import {
-    LETTERS, RAIN_KEYS, RAIN_LEVELS, accOf, bumpWeight, checkRainSetup, keyLabel, letterName, letterOf, lettersOf, midiOf, nameOf, poolOf,
+    LETTERS, RAIN_KEYS, RAIN_LEVELS, abcOf, accOf, bumpWeight, checkRainSetup, keyLabel, letterName, letterOf, lettersOf, midiOf, nameOf, poolOf,
     type Letter, type RainKey, type RainSetup,
   } from "../../lib/games/note-rain";
-  import { CLIMB_TEMPOS, LINE_NOTES, answerable, climbBpm, lineAbc, makeLine, missedAt } from "../../lib/games/tempo-climb";
+  import { CLIMB_TEMPOS, LINE_NOTES, answerable, beatPosAt, climbBpm, makeLine, missedAt } from "../../lib/games/tempo-climb";
   import { readBest, recordBest } from "../../lib/games/game-best";
 
   // ── Setup (Note Rain's shape, remembered in this browser) ───────────────
@@ -67,7 +67,6 @@
   let best = readBest("tempo-climb");
   let newBest = false;
   let paper: HTMLDivElement;
-  let drawnLine = -1;
   let flash: Letter | null = null;
   /** The note to name next, for the end-to-end check (scripts/check-tempo-climb.ts). */
   $: nextLetter = steps[named] === undefined ? "" : letterOf(steps[named]);
@@ -85,7 +84,6 @@
     endWhy = "";
     missStep = null;
     newBest = false;
-    drawnLine = -1;
     bpmNow = startBpm;
     await loadClicks();
     void preloadNotes(pool.map((s) => midiOf(s, round.key)));
@@ -97,7 +95,8 @@
     // A bar of count-in, then the first note's beat.
     sounds = [bookClicks({ start: t0, beats: 4, beatSec, beatsPerBar: 4, sound: "tick" })];
     beatAt = [t0 + 4 * beatSec];
-    draw(0);
+    firstBeatSec = beatSec;
+    drawStaff();
     raf = requestAnimationFrame(frame);
   }
 
@@ -110,18 +109,14 @@
       const beatSec = 60 / climbBpm(startBpm, named);
       sounds.push(bookClicks({ start: beatAt[last]!, beats: 1, beatSec, beatsPerBar: 4, sound: "tick", volume: 0.5 }));
       beatAt = [...beatAt, beatAt[last]! + beatSec];
-      // Always a line ahead to read into.
-      if (steps.length - beatAt.length < LINE_NOTES) steps = [...steps, ...makeLine(poolOf(round), weights, steps[steps.length - 1] ?? null)];
+      // Notes enough to fill the staff ahead, made as it goes.
+      if (steps.length - beatAt.length < LINE_NOTES * 2) steps = [...steps, ...makeLine(poolOf(round), weights, steps[steps.length - 1] ?? null)];
     }
     // The cursor: the note whose beat is sounding.
     let c = -1;
     for (let i = 0; i < beatAt.length - 1; i++) if (now >= beatAt[i]!) c = i;
-    if (c !== cursor) {
-      cursor = c;
-      const line = Math.floor(Math.max(0, cursor) / LINE_NOTES);
-      if (line !== drawnLine) draw(line);
-      else paint();
-    }
+    cursor = c;
+    slide(now);
     const miss = missedAt(beatAt, named, now);
     if (miss !== null) return end(`Too late for ${nameOf(letterOf(steps[miss]!), round.names, round.key)}.`, steps[miss]!);
     raf = requestAnimationFrame(frame);
@@ -143,7 +138,7 @@
     playNote(midiOf(step, round.key));
     named++;
     bpmNow = climbBpm(startBpm, named);
-    paint();
+    mark(i, "tc-named");
   }
 
   function end(why: string, step: number) {
@@ -152,6 +147,7 @@
     sounds = [];
     endWhy = why;
     missStep = step;
+    mark(named, "tc-miss");
     phase = "done";
     newBest = recordBest("tempo-climb", named, `${named} ${named === 1 ? "note" : "notes"}`);
     best = readBest("tempo-climb");
@@ -164,38 +160,105 @@
   }
   onDestroy(stop);
 
-  // ── The line on the staff ───────────────────────────────────────────────
-  const RIGHT = "#2f6fe0";
-  const NOW = "rgb(47 111 224 / 0.14)";
-  function draw(line: number) {
-    drawnLine = line;
+  // ── The endless staff ───────────────────────────────────────────────────
+  // abcjs draws the clef, the key and an empty staff once, with every note of
+  // the pool on it as a pattern (so heads, stems and ledger lines are abcjs's
+  // own); the patterns come off the staff and each note to read is a copy of
+  // its pattern, in one strip that slides by a transform each frame. A note
+  // enters the "now" band as its beat starts and leaves it as its beat ends.
+  const SVGNS = "http://www.w3.org/2000/svg";
+  /** Staff units between notes. */
+  const SPACING = 64;
+  let firstBeatSec = 1;
+  let strip: SVGGElement | null = null;
+  let bandL = 0;
+  let patterns = new Map<number, { el: SVGGElement; x: number }>();
+  let shown = new Map<number, SVGGElement>();
+  let reduce = false;
+
+  function drawStaff() {
     if (!paper) return;
-    const from = line * LINE_NOTES;
-    abcjs.renderAbc(paper, lineAbc(steps.slice(from, from + LINE_NOTES), round.clef, round.key), { responsive: "resize", staffwidth: 620, add_classes: true, paddingtop: 16, paddingbottom: 16, paddingleft: 8, paddingright: 8 });
-    paint();
-  }
-  function paint() {
-    if (!paper) return;
-    const from = drawnLine * LINE_NOTES;
-    const notes = [...paper.querySelectorAll<SVGGraphicsElement>(".abcjs-note")];
-    paper.querySelector(".tc-now")?.remove();
+    reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const pool = [...new Set(poolOf(round))].sort((a, b) => a - b);
+    const width = Math.max(360, Math.min(720, paper.clientWidth / 1.15));
+    const abc = `X:1\nL:1/8\n%%stretchlast 1\nK:${round.key} clef=${round.clef}\n${pool.map((s) => `${abcOf(s)}2`).join(" ")} x2`;
+    abcjs.renderAbc(paper, abc, { responsive: "resize", staffwidth: width, add_classes: true, paddingtop: 12, paddingbottom: 12, paddingleft: 8, paddingright: 8 });
+    const svg = paper.querySelector("svg");
+    if (!svg) return;
+    // The patterns: each pool note's group, and where abcjs put it.
+    patterns = new Map();
+    shown = new Map();
+    const notes = [...svg.querySelectorAll<SVGGElement>(".abcjs-note")];
+    const lefts = notes.map((n) => n.getBBox().x);
     notes.forEach((n, k) => {
-      const i = from + k;
-      n.querySelectorAll("path").forEach((p) => p.setAttribute("fill", i < named ? RIGHT : "currentColor"));
-      if (i === cursor) {
-        const b = n.getBBox();
-        const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-        r.setAttribute("class", "tc-now");
-        r.setAttribute("x", String(b.x - 6));
-        r.setAttribute("y", String(b.y - 6));
-        r.setAttribute("width", String(b.width + 12));
-        r.setAttribute("height", String(b.height + 12));
-        r.setAttribute("rx", "6");
-        r.setAttribute("fill", NOW);
-        r.setAttribute("stroke", "none");
-        n.parentNode?.insertBefore(r, n);
-      }
+      const step = pool[k];
+      if (step === undefined) return;
+      const b = n.getBBox();
+      patterns.set(step, { el: n.cloneNode(true) as SVGGElement, x: b.x + b.width / 2 });
     });
+    notes.forEach((n) => n.remove());
+    svg.querySelectorAll(".abcjs-bar").forEach((b) => b.remove());
+    // The strip starts after the clef and key, clipped there.
+    let after = 0;
+    svg.querySelectorAll<SVGGraphicsElement>(".abcjs-clef, .abcjs-key-signature").forEach((el) => {
+      const b = el.getBBox();
+      after = Math.max(after, b.x + b.width);
+    });
+    const staff = svg.querySelector<SVGGraphicsElement>(".abcjs-staff");
+    const sb = staff?.getBBox() ?? svg.getBBox();
+    const right = sb.x + sb.width;
+    const clipL = Math.max(after + 6, Math.min(...lefts) - 4);
+    bandL = clipL + 4;
+    const clip = document.createElementNS(SVGNS, "clipPath");
+    clip.setAttribute("id", "tc-clip");
+    const cr = document.createElementNS(SVGNS, "rect");
+    // A note gone out of the band's left side is gone (its beat is over).
+    cr.setAttribute("x", String(bandL));
+    cr.setAttribute("y", String(sb.y - 60));
+    cr.setAttribute("width", String(right - bandL));
+    cr.setAttribute("height", String(sb.height + 120));
+    clip.appendChild(cr);
+    const band = document.createElementNS(SVGNS, "rect");
+    band.setAttribute("class", "tc-band");
+    band.setAttribute("x", String(bandL));
+    band.setAttribute("y", String(sb.y - 14));
+    band.setAttribute("width", String(SPACING));
+    band.setAttribute("height", String(sb.height + 28));
+    band.setAttribute("rx", "10");
+    const holder = document.createElementNS(SVGNS, "g");
+    holder.setAttribute("clip-path", "url(#tc-clip)");
+    strip = document.createElementNS(SVGNS, "g");
+    strip.setAttribute("class", "tc-strip");
+    holder.appendChild(strip);
+    svg.prepend(clip);
+    staff?.parentNode?.insertBefore(band, staff);
+    svg.appendChild(holder);
+    slide(gameAudio().currentTime);
+  }
+
+  /** Each frame: the strip to where the beat is, notes in view made, notes gone by dropped. */
+  function slide(now: number) {
+    if (!strip) return;
+    const raw = beatPosAt(beatAt, now, firstBeatSec);
+    const pos = reduce ? Math.floor(raw) : raw;
+    strip.setAttribute("transform", `translate(${(-pos * SPACING).toFixed(2)} 0)`);
+    const from = Math.max(0, Math.floor(pos) - 2);
+    const to = Math.min(steps.length - 1, Math.floor(pos) + 14);
+    for (const [i, el] of shown) if (i < from) { el.remove(); shown.delete(i); }
+    for (let i = from; i <= to; i++) {
+      if (shown.has(i)) continue;
+      const p = patterns.get(steps[i]!);
+      if (!p) continue;
+      const el = p.el.cloneNode(true) as SVGGElement;
+      // Its centre crosses the band as its beat goes by: the band's right edge at the beat's start, its left at the end.
+      el.setAttribute("transform", `translate(${(bandL + SPACING * (i + 1) - p.x).toFixed(2)} 0)`);
+      if (i < named) el.classList.add("tc-named");
+      strip.appendChild(el);
+      shown.set(i, el);
+    }
+  }
+  function mark(i: number, cls: string) {
+    shown.get(i)?.classList.add(cls);
   }
 
   // ── Keys: 1 to n in the buttons' order; with letters, the letter itself ──
@@ -259,34 +322,42 @@
         <StaffPicker clef={setup.clef} chosen={customNotes} on:change={(e) => setCustom(e.detail)} />
         {#if problem}<p class="text-sm text-sr-danger" role="alert">{problem}</p>{/if}
       </div>
-      <div class="shared">
-        <div class="row" role="group" aria-label="Clef">
-          <span>Clef</span>
-          <button type="button" class="sr-tok chip" class:sr-on={setup.clef === "treble"} aria-pressed={setup.clef === "treble"} on:click={() => setClef("treble")}>Treble</button>
-          <button type="button" class="sr-tok chip" class:sr-on={setup.clef === "bass"} aria-pressed={setup.clef === "bass"} on:click={() => setClef("bass")}>Bass</button>
+      <div class="game-opts" style="--game-label-w: 6.75rem">
+        <div class="game-row" role="group" aria-label="Clef">
+          <span class="game-row-label">Clef</span>
+          <div class="game-row-choices">
+            <button type="button" class="sr-tok" class:sr-on={setup.clef === "treble"} aria-pressed={setup.clef === "treble"} on:click={() => setClef("treble")}>Treble</button>
+            <button type="button" class="sr-tok" class:sr-on={setup.clef === "bass"} aria-pressed={setup.clef === "bass"} on:click={() => setClef("bass")}>Bass</button>
+          </div>
         </div>
-        <div class="row" role="group" aria-label="Starting tempo">
-          <span>Start at</span>
-          {#each CLIMB_TEMPOS as t}
-            <button type="button" class="sr-tok chip" class:sr-on={startBpm === t} aria-pressed={startBpm === t} on:click={() => (startBpm = t)}>♩ = {t}</button>
-          {/each}
+        <div class="game-row" role="group" aria-label="Starting tempo">
+          <span class="game-row-label">Start at</span>
+          <div class="game-row-choices">
+            {#each CLIMB_TEMPOS as t}
+              <button type="button" class="sr-tok" class:sr-on={startBpm === t} aria-pressed={startBpm === t} on:click={() => (startBpm = t)}>♩ = {t}</button>
+            {/each}
+          </div>
         </div>
-        <div class="row" role="group" aria-label="Answer with">
-          <span>Answer with</span>
-          <button type="button" class="sr-tok chip" class:sr-on={setup.names === "letters"} aria-pressed={setup.names === "letters"} on:click={() => (setup = { ...setup, names: "letters" })}>Letters</button>
-          <button type="button" class="sr-tok chip" class:sr-on={setup.names === "solfege"} aria-pressed={setup.names === "solfege"} on:click={() => (setup = { ...setup, names: "solfege" })}>Solfège</button>
+        <div class="game-row" role="group" aria-label="Answer with">
+          <span class="game-row-label">Answer with</span>
+          <div class="game-row-choices">
+            <button type="button" class="sr-tok" class:sr-on={setup.names === "letters"} aria-pressed={setup.names === "letters"} on:click={() => (setup = { ...setup, names: "letters" })}>Letters</button>
+            <button type="button" class="sr-tok" class:sr-on={setup.names === "solfege"} aria-pressed={setup.names === "solfege"} on:click={() => (setup = { ...setup, names: "solfege" })}>Solfège</button>
+          </div>
         </div>
-        <div class="row" role="group" aria-label="Key">
-          <span>Key</span>
-          {#each RAIN_KEYS as k}
-            <button type="button" class="sr-tok chip" class:sr-on={(setup.key ?? "C") === k} aria-pressed={(setup.key ?? "C") === k} on:click={() => setKey(k)}>{keyLabel(k)}</button>
-          {/each}
+        <div class="game-row" role="group" aria-label="Key">
+          <span class="game-row-label">Key</span>
+          <div class="game-row-choices">
+            {#each RAIN_KEYS as k}
+              <button type="button" class="sr-tok" class:sr-on={(setup.key ?? "C") === k} aria-pressed={(setup.key ?? "C") === k} on:click={() => setKey(k)}>{keyLabel(k)}</button>
+            {/each}
+          </div>
+          <p class="game-row-help">{setup.names === "solfege" ? `Movable do: ${keyLabel(setup.key ?? "C")} is do. ` : ""}{altered.length ? `Every ${altered.map((n) => n[0]).join(" and ")} is ${altered.join(" and ")}.` : "No sharps or flats."}</p>
         </div>
-        <p class="help">{setup.names === "solfege" ? `Movable do: ${keyLabel(setup.key ?? "C")} is do. ` : ""}{altered.length ? `Every ${altered.map((n) => n[0]).join(" and ")} is ${altered.join(" and ")}.` : "No sharps or flats."}</p>
       </div>
     </GameLevels>
     {#if phase === "setup"}
-      <button class="sr-btn self-center text-lg px-8 flex items-center gap-2" on:click={start} disabled={!!problem} data-climb-start><Play size={18} aria-hidden="true" />Start</button>
+      <button class="sr-btn game-start self-center flex items-center gap-2" on:click={start} disabled={!!problem} data-climb-start><Play size={18} aria-hidden="true" />Start</button>
       {#if best}<p class="text-sm text-sr-muted text-center">Your best: {best.label}</p>{/if}
     {/if}
   {/if}
@@ -298,7 +369,11 @@
     border-radius: 20px;
     color: var(--sr-bar);
     padding: 0 8px;
+    overflow: hidden;
   }
+  .paper :global(.tc-band) { fill: var(--sr-sky); stroke: none; }
+  .paper :global(.tc-named path) { fill: var(--sr-action); }
+  .paper :global(.tc-miss path) { fill: var(--sr-danger); }
   .answers {
     display: grid;
     grid-template-columns: repeat(var(--n), minmax(0, 1fr));
@@ -330,26 +405,5 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .ans { transition: none; }
-  }
-  .shared {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-top: 12px;
-  }
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-  }
-  .row > span {
-    font-weight: 700;
-    min-width: 6.5rem;
-    color: var(--sr-ink);
-  }
-  .help {
-    font-size: 0.8rem;
-    color: var(--sr-muted);
   }
 </style>

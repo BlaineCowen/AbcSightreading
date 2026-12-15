@@ -1,0 +1,140 @@
+---
+/**
+ * Tempo Climb card scene: an endless sea of notes on a five-line staff gliding
+ * right to left past a fixed highlighted "now" band near the left, turning blue
+ * as each note enters the band.
+ */
+const staffYs = [28, 40, 52, 64, 76];
+// Repeating 10-note undulating melody cycle (period = 10 * 28 = 280px).
+// Render 3 cycles (0..840) so scrolling 0 -> -280px is seamlessly endless.
+const melodyYs = [76, 64, 52, 58, 40, 34, 46, 58, 70, 52];
+const step = 28;
+const notes = Array.from({ length: 30 }, (_, i) => {
+  const y = melodyYs[i % melodyYs.length]!;
+  const x = 16 + i * step;
+  const stemDown = y <= 52;
+  return { x, y, stemDown };
+});
+---
+
+<svg
+  class="scene"
+  viewBox="0 0 340 104"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+  aria-hidden="true"
+>
+  <defs>
+    <!-- Fixed clip window covering the "now" band and everything already played to its left -->
+    <clipPath id="tc-played-clip">
+      <rect x="0" y="0" width="94" height="104" />
+    </clipPath>
+    <clipPath id="tc-future-clip">
+      <rect x="94" y="0" width="246" height="104" />
+    </clipPath>
+    <linearGradient id="tc-fade-left" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="var(--sr-paper)" stop-opacity="1" />
+      <stop offset="100%" stop-color="var(--sr-paper)" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="tc-fade-right" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="var(--sr-paper)" stop-opacity="0" />
+      <stop offset="100%" stop-color="var(--sr-paper)" stop-opacity="1" />
+    </linearGradient>
+  </defs>
+
+  <!-- Fixed highlighted "now" band near the left -->
+  <rect x="64" y="14" width="30" height="76" rx="10" class="now-band" />
+  <line x1="79" y1="18" x2="79" y2="86" class="now-axis" />
+
+  <!-- Five-line staff spanning the box -->
+  {staffYs.map((y) => (
+    <line x1="2" y1={y} x2="338" y2={y} class="staff" />
+  ))}
+
+  <!-- Upcoming sea of notes (right of the now band, dark ink) -->
+  <g clip-path="url(#tc-future-clip)">
+    <g class="stream future">
+      {notes.map((n) => (
+        <g>
+          <ellipse cx={n.x} cy={n.y} rx="6" ry="4.4" transform={`rotate(-20 ${n.x} ${n.y})`} />
+          {n.stemDown ? (
+            <line x1={n.x - 5.3} y1={n.y + 1.2} x2={n.x - 5.3} y2={n.y + 26} class="stem" />
+          ) : (
+            <line x1={n.x + 5.3} y1={n.y - 1.2} x2={n.x + 5.3} y2={n.y - 26} class="stem" />
+          )}
+        </g>
+      ))}
+    </g>
+  </g>
+
+  <!-- Played / current notes (inside and left of the now band, crisp blue) -->
+  <g clip-path="url(#tc-played-clip)">
+    <g class="stream played">
+      {notes.map((n) => (
+        <g>
+          <ellipse cx={n.x} cy={n.y} rx="6" ry="4.4" transform={`rotate(-20 ${n.x} ${n.y})`} />
+          {n.stemDown ? (
+            <line x1={n.x - 5.3} y1={n.y + 1.2} x2={n.x - 5.3} y2={n.y + 26} class="stem" />
+          ) : (
+            <line x1={n.x + 5.3} y1={n.y - 1.2} x2={n.x + 5.3} y2={n.y - 26} class="stem" />
+          )}
+        </g>
+      ))}
+    </g>
+  </g>
+
+  <!-- Soft left & right edge fades into white paper -->
+  <rect x="0" y="0" width="24" height="104" fill="url(#tc-fade-left)" />
+  <rect x="310" y="0" width="30" height="104" fill="url(#tc-fade-right)" />
+</svg>
+
+<style>
+  .scene {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .now-band {
+    fill: color-mix(in srgb, var(--sr-action) 14%, var(--sr-paper));
+    stroke: color-mix(in srgb, var(--sr-action) 42%, var(--sr-paper));
+    stroke-width: 1.5;
+  }
+  .now-axis {
+    stroke: color-mix(in srgb, var(--sr-action) 28%, var(--sr-paper));
+    stroke-width: 1.5;
+    stroke-dasharray: 3 4;
+    stroke-linecap: round;
+  }
+  .staff {
+    stroke: color-mix(in srgb, var(--sr-bar) 24%, var(--sr-paper));
+    stroke-width: 1.3;
+  }
+  .future {
+    fill: var(--sr-bar);
+    stroke: var(--sr-bar);
+  }
+  .played {
+    fill: var(--sr-action);
+    stroke: var(--sr-action);
+  }
+  .stem {
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+  .stream {
+    animation: tc-scroll 8.4s linear infinite;
+  }
+
+  @keyframes tc-scroll {
+    from { transform: translateX(0px); }
+    to { transform: translateX(-280px); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .stream {
+      animation: none;
+      /* Place one note squarely inside the "now" band at x = 79 (100 - 21 = 79) */
+      transform: translateX(-21px);
+    }
+  }
+</style>

@@ -1,7 +1,7 @@
 ---
 import Layout from "../../layouts/Layout.astro";
 import PipFace from "../../components/PipFace.svelte";
-import GamePreview from "../../components/games/GamePreview.svelte";
+import GameScene from "../../components/games/scenes/GameScene.astro";
 import GameBestLine from "../../components/games/GameBestLine.svelte";
 import { currentUser } from "../../lib/server/api";
 import { earGamesShown } from "../../lib/server/ear-games";
@@ -16,16 +16,13 @@ const earShown = earGamesShown(await currentUser(Astro.request).catch(() => null
  * from 17 November 2026 (Solfège first), played on one device; a student's
  * rounds earn points when their teacher lets games earn.
  */
-const PERC = "X:1\nM:4/4\nL:1/32\nK:C clef=perc stafflines=1\n";
-const allGames: { href: string; id: string; title: string; blurb: string; tint: string; abc: string; lit: number; solo?: boolean }[] = [
+const allGames: { href: string; id: string; title: string; blurb: string; tint: string; solo?: boolean }[] = [
   {
     href: "/games/rhythm",
     id: "rhythm",
     title: "Tap the rhythm",
     blurb: "Read the bars and tap them in time with the click.",
     tint: "bg-sr-peach text-sr-peach-ink",
-    abc: PERC + "B8 B4B4 B8 z8 |B4B4 B4B4 B16 |",
-    lit: 5,
   },
   {
     href: "/games/echo",
@@ -33,8 +30,6 @@ const allGames: { href: string; id: string; title: string; blurb: string; tint: 
     title: "Rhythm Echo",
     blurb: "Hear a bar on the woodblock, then tap it back. One miss ends the run.",
     tint: "bg-sr-mint text-sr-mint-ink",
-    abc: PERC + "B8 B8 B4B4 B8 |B16 B4B4 B8 |",
-    lit: 5,
     solo: true,
   },
   {
@@ -43,8 +38,6 @@ const allGames: { href: string; id: string; title: string; blurb: string; tint: 
     title: "Two Hands",
     blurb: "3 against 2 and more: each hand on its own, then both together.",
     tint: "bg-sr-butter text-sr-butter-ink",
-    abc: "X:1\nM:2/4\nL:1/16\n%%staves [R L]\nV:R clef=perc stafflines=1 name=\"R\"\nV:L clef=perc stafflines=1 name=\"L\"\nK:C\n[V:R] (3B2B2B2 (3B2B2B2 |]\n[V:L] B2B2 B2B2 |]",
-    lit: 3,
     solo: true,
   },
   {
@@ -53,8 +46,6 @@ const allGames: { href: string; id: string; title: string; blurb: string; tint: 
     title: "Catch the tune",
     blurb: "Hear a short tune, then find each note in solfège.",
     tint: "bg-sr-sky text-sr-sky-ink",
-    abc: "X:1\nM:4/4\nL:1/8\nK:C\nC2 D2 E2 G2 |E2 D2 C4 |\nw: do re mi so mi re do",
-    lit: 4,
   },
   {
     href: "/games/solfege",
@@ -62,8 +53,6 @@ const allGames: { href: string; id: string; title: string; blurb: string; tint: 
     title: "Solfège ear training",
     blurb: "Hear the key, then name each note you hear.",
     tint: "bg-sr-mint text-sr-mint-ink",
-    abc: "X:1\nM:none\nL:1/4\nK:G\nG B d B |G D G2 |\nw: do mi so mi do so do",
-    lit: 3,
     solo: true,
   },
   {
@@ -72,8 +61,6 @@ const allGames: { href: string; id: string; title: string; blurb: string; tint: 
     title: "Interval ear training",
     blurb: "Hear two notes and name the distance between them.",
     tint: "bg-sr-butter text-sr-butter-ink",
-    abc: "X:1\nM:none\nL:1/2\nK:C\n[CG] [EA] [Dd] [Fc] |",
-    lit: 4,
     solo: true,
   },
   {
@@ -82,8 +69,6 @@ const allGames: { href: string; id: string; title: string; blurb: string; tint: 
     title: "Note Rain",
     blurb: "Name each falling note before it lands. It keeps getting faster.",
     tint: "bg-sr-peach text-sr-peach-ink",
-    abc: "X:1\nM:none\nL:1/4\nK:C\nE B G d F c A e |",
-    lit: 3,
     solo: true,
   },
   {
@@ -92,8 +77,6 @@ const allGames: { href: string; id: string; title: string; blurb: string; tint: 
     title: "Tempo Climb",
     blurb: "Name each note on its beat. Every right note, the tempo climbs.",
     tint: "bg-sr-sky text-sr-sky-ink",
-    abc: "X:1\nM:4/4\nL:1/4\nK:C\n\"^accel.\" E G B d |f d B G |",
-    lit: 3,
     solo: true,
   },
 ];
@@ -118,7 +101,7 @@ const games = allGames.filter((g) => !g.solo || earShown);
       {games.map((g) => (
         <div class={`sr-panel p-5 flex flex-col gap-3 ${g.tint}`} data-game-card={g.id}>
           <a href={g.href} class="game-preview bg-sr-paper rounded-2xl block overflow-hidden" tabindex="-1" aria-hidden="true">
-            <GamePreview client:only="svelte" abc={g.abc} lit={g.lit} />
+            <GameScene id={g.id} />
           </a>
           <h2 class="font-display text-2xl sm:text-3xl font-bold">{g.title}</h2>
           <p class="text-base flex-1">{g.blurb}</p>
@@ -138,15 +121,10 @@ const games = allGames.filter((g) => !g.solo || earShown);
 </Layout>
 
 <style>
-  /* Room kept for what draws after load (the preview, a best), so nothing moves. */
+  /* Room kept for the scene and best line so nothing shifts on load. */
   .game-preview {
     height: 7.5rem;
     padding: 0.25rem 0.5rem;
-  }
-  /* The island Astro wraps the preview in takes the box's height, so the music centres in it. */
-  .game-preview > :global(astro-island) {
-    display: block;
-    height: 100%;
   }
   .best {
     min-height: 1.25rem;

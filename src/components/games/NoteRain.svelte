@@ -334,49 +334,61 @@
         <StaffPicker clef={setup.clef} chosen={customNotes} on:change={(e) => setCustom(e.detail)} />
         {#if problem}<p class="text-sm text-sr-danger" role="alert">{problem}</p>{/if}
       </div>
-      <div class="shared">
-        <div class="row" role="group" aria-label="Clef">
-          <span>Clef</span>
-          <button type="button" class="sr-tok chip" class:sr-on={setup.clef === "treble"} aria-pressed={setup.clef === "treble"} on:click={() => setClef("treble")}>Treble</button>
-          <button type="button" class="sr-tok chip" class:sr-on={setup.clef === "bass"} aria-pressed={setup.clef === "bass"} on:click={() => setClef("bass")}>Bass</button>
+      <div class="game-opts" style="--game-label-w: 6.75rem">
+        <div class="game-row" role="group" aria-label="Clef">
+          <span class="game-row-label">Clef</span>
+          <div class="game-row-choices">
+            <button type="button" class="sr-tok" class:sr-on={setup.clef === "treble"} aria-pressed={setup.clef === "treble"} on:click={() => setClef("treble")}>Treble</button>
+            <button type="button" class="sr-tok" class:sr-on={setup.clef === "bass"} aria-pressed={setup.clef === "bass"} on:click={() => setClef("bass")}>Bass</button>
+          </div>
         </div>
-        <div class="row" role="group" aria-label="Starting speed">
-          <span>Speed</span>
-          {#each SPEEDS as [v, label]}
-            <button type="button" class="sr-tok chip" class:sr-on={setup.speed === v} aria-pressed={setup.speed === v} on:click={() => (setup = { ...setup, speed: v })} data-speed={v}>{label}</button>
-          {/each}
+        <div class="game-row" role="group" aria-label="Starting speed">
+          <span class="game-row-label">Speed</span>
+          <div class="game-row-choices">
+            {#each SPEEDS as [v, label]}
+              <button type="button" class="sr-tok" class:sr-on={setup.speed === v} aria-pressed={setup.speed === v} on:click={() => (setup = { ...setup, speed: v })} data-speed={v}>{label}</button>
+            {/each}
+          </div>
+          <p class="game-row-help">Every round gets faster as it goes: about twice as fast every {doubleSecondsOf(setup.round)} seconds{setup.round === "sprint" ? `, and every ${RUSH_DOUBLE_SECONDS} in the last ${RUSH_MS / 1000}` : ""}.</p>
         </div>
-        <p class="help">Every round gets faster as it goes: about twice as fast every {doubleSecondsOf(setup.round)} seconds{setup.round === "sprint" ? `, and every ${RUSH_DOUBLE_SECONDS} in the last ${RUSH_MS / 1000}` : ""}.</p>
-        <div class="row" role="group" aria-label="Round">
-          <span>Round</span>
-          {#each ROUNDS as [v, label]}
-            <button type="button" class="sr-tok chip" class:sr-on={setup.round === v} aria-pressed={setup.round === v} on:click={() => (setup = { ...setup, round: v })} data-round={v}>{label}</button>
-          {/each}
+        <div class="game-row" role="group" aria-label="Round">
+          <span class="game-row-label">Round</span>
+          <div class="game-row-choices">
+            {#each ROUNDS as [v, label]}
+              <button type="button" class="sr-tok" class:sr-on={setup.round === v} aria-pressed={setup.round === v} on:click={() => (setup = { ...setup, round: v })} data-round={v}>{label}</button>
+            {/each}
+          </div>
+          <p class="game-row-help">{ROUNDS.find((r) => r[0] === setup.round)?.[2]}</p>
         </div>
-        <p class="help">{ROUNDS.find((r) => r[0] === setup.round)?.[2]}</p>
-        <div class="row" role="group" aria-label="Answer with">
-          <span>Answer with</span>
-          <button type="button" class="sr-tok chip" class:sr-on={setup.names === "letters"} aria-pressed={setup.names === "letters"} on:click={() => (setup = { ...setup, names: "letters" })}>Letters</button>
-          <button type="button" class="sr-tok chip" class:sr-on={setup.names === "solfege"} aria-pressed={setup.names === "solfege"} on:click={() => (setup = { ...setup, names: "solfege" })}>Solfège</button>
+        <div class="game-row" role="group" aria-label="Answer with">
+          <span class="game-row-label">Answer with</span>
+          <div class="game-row-choices">
+            <button type="button" class="sr-tok" class:sr-on={setup.names === "letters"} aria-pressed={setup.names === "letters"} on:click={() => (setup = { ...setup, names: "letters" })}>Letters</button>
+            <button type="button" class="sr-tok" class:sr-on={setup.names === "solfege"} aria-pressed={setup.names === "solfege"} on:click={() => (setup = { ...setup, names: "solfege" })}>Solfège</button>
+          </div>
         </div>
-        <div class="row" role="group" aria-label="Key">
-          <span>Key</span>
-          {#each RAIN_KEYS as k}
-            <button type="button" class="sr-tok chip" class:sr-on={(setup.key ?? "C") === k} aria-pressed={(setup.key ?? "C") === k} on:click={() => setKey(k)} data-key={k}>{keyLabel(k)}</button>
-          {/each}
+        <div class="game-row" role="group" aria-label="Key">
+          <span class="game-row-label">Key</span>
+          <div class="game-row-choices">
+            {#each RAIN_KEYS as k}
+              <button type="button" class="sr-tok" class:sr-on={(setup.key ?? "C") === k} aria-pressed={(setup.key ?? "C") === k} on:click={() => setKey(k)} data-key={k}>{keyLabel(k)}</button>
+            {/each}
+          </div>
+          <p class="game-row-help" data-key-help>{keyHelp}</p>
         </div>
-        <p class="help" data-key-help>{keyHelp}</p>
-        <div class="row" role="group" aria-label="Sound">
-          <span>Sound</span>
-          <button type="button" class="sr-tok chip" class:sr-on={sound} aria-pressed={sound} on:click={() => (sound = true)} data-sound="on"><Volume2 size={14} /> Play each note named</button>
-          <button type="button" class="sr-tok chip" class:sr-on={!sound} aria-pressed={!sound} on:click={() => (sound = false)} data-sound="off"><VolumeX size={14} /> Off</button>
+        <div class="game-row" role="group" aria-label="Sound">
+          <span class="game-row-label">Sound</span>
+          <div class="game-row-choices">
+            <button type="button" class="sr-tok" class:sr-on={sound} aria-pressed={sound} on:click={() => (sound = true)} data-sound="on"><Volume2 size={14} aria-hidden="true" /> Play each note named</button>
+            <button type="button" class="sr-tok" class:sr-on={!sound} aria-pressed={!sound} on:click={() => (sound = false)} data-sound="off"><VolumeX size={14} aria-hidden="true" /> Off</button>
+          </div>
         </div>
       </div>
     </GameLevels>
     <AssignGame game="note-rain" {setup} {problem} />
     {/if}
     {#if phase === "setup"}
-      <button class="sr-btn start" on:click={start} disabled={!!problem} data-rain-start><Play size={18} /> Start</button>
+      <button class="sr-btn game-start" on:click={start} disabled={!!problem} data-rain-start><Play size={18} aria-hidden="true" /> Start</button>
       <p class="text-xs text-sr-muted text-center">Name the lowest note before it lands. Three strikes. The number keys 1 to {lettersOf(setup).length} answer, in the buttons' order.</p>
     {/if}
   {:else}
@@ -418,15 +430,8 @@
 </div>
 
 <style>
-  .rain { width: 100%; max-width: 46rem; display: flex; flex-direction: column; gap: 0.9rem; }
+  .rain { width: 100%; max-width: 46rem; display: flex; flex-direction: column; gap: 1rem; }
   .artbox { position: absolute; left: -9999px; top: 0; width: 120px; }
-  .shared { display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.6rem; border-top: 1px solid var(--sr-hairline); }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
-  .row > span { font-weight: 800; font-size: 0.85rem; color: var(--sr-ink-2); min-width: 6.5rem; }
-  .chip { font-size: 0.8rem; padding: 0.25rem 0.65rem; display: inline-flex; align-items: center; gap: 0.3rem; }
-  .help { font-size: 0.82rem; color: var(--sr-ink-2); margin-top: -0.25rem; padding-left: 6.85rem; }
-  @media (max-width: 36rem) { .help { padding-left: 0; } .row > span { min-width: 100%; } }
-  .start { align-self: center; font-size: 1.15rem; padding: 0.8rem 2.2rem; display: inline-flex; gap: 0.5rem; align-items: center; }
   /* The play screen (20 November 2026, design by Gemini 4 Neon; every colour a token, the score paper white). */
   .hud { scroll-margin-top: 4.5rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 3.25rem; padding: 0.45rem 0.75rem; border-radius: 22px; background: var(--sr-panel); border: 1px solid var(--sr-hairline); box-shadow: var(--sr-card-shadow); font-weight: 800; color: var(--sr-ink); }
   .strikes { display: inline-flex; gap: 4px; padding: 0.3rem 0.55rem; border-radius: 999px; background: color-mix(in srgb, var(--sr-danger-bg) 55%, var(--sr-panel)); }

@@ -131,8 +131,8 @@
       <GameAssignmentBanner {assignment} progress={assignmentProgress ?? assignment.progress} />
     {:else}
     <GameLevels game="solfege" levels={levelCards} selected={setup.level - 1} on:select={(e) => setLevel(e.detail)}>
-      <div slot="custom">
-        <p class="lead">Tap the notes to practice. The white keys are the {setup.tonality} scale; the black keys are the notes between.</p>
+      <div slot="custom" class="flex flex-col gap-3">
+        <p class="game-lead text-center">Tap the notes to practice. The white keys are the {setup.tonality} scale; the black keys are the notes between.</p>
         <NoteKeyboard
           label="Notes"
           keys={CUSTOM_NOTES.map((n) => ({ value: n, label: chipName(n), black: !white(setup.tonality, n) }))}
@@ -141,47 +141,59 @@
         />
         {#if problem}<p class="text-sm text-sr-danger" role="alert">{problem}</p>{/if}
       </div>
-      <div class="shared">
-        <div class="row" role="group" aria-label="Major or minor">
-          <span>Mode</span>
-          {#each [["major", "Major"], ["minor", "Minor"]] as [t, label]}
-            <button type="button" class="sr-tok chip" class:sr-on={setup.tonality === t} aria-pressed={setup.tonality === t} on:click={() => setTonality(t === "minor" ? "minor" : "major")}>{label}</button>
-          {/each}
+      <div class="game-opts" style="--game-label-w: 8rem">
+        <div class="game-row" role="group" aria-label="Major or minor">
+          <span class="game-row-label">Mode</span>
+          <div class="game-row-choices">
+            {#each [["major", "Major"], ["minor", "Minor"]] as [t, label]}
+              <button type="button" class="sr-tok" class:sr-on={setup.tonality === t} aria-pressed={setup.tonality === t} on:click={() => setTonality(t === "minor" ? "minor" : "major")}>{label}</button>
+            {/each}
+          </div>
         </div>
-        <div class="row" role="group" aria-label="Key">
-          <span>Key</span>
-          <button type="button" class="sr-tok chip" class:sr-on={setup.key === null} aria-pressed={setup.key === null} on:click={() => (setup = { ...setup, key: null })}>New each round</button>
-          {#each KEY_NAMES as k}
-            <button type="button" class="sr-tok chip" class:sr-on={setup.key === k} aria-pressed={setup.key === k} on:click={() => (setup = { ...setup, key: k })}>{keyLabel(k)}</button>
-          {/each}
+        <div class="game-row" role="group" aria-label="Key">
+          <span class="game-row-label">Key</span>
+          <div class="game-row-choices">
+            <button type="button" class="sr-tok" class:sr-on={setup.key === null} aria-pressed={setup.key === null} on:click={() => (setup = { ...setup, key: null })}>New each round</button>
+            {#each KEY_NAMES as k}
+              <button type="button" class="sr-tok" class:sr-on={setup.key === k} aria-pressed={setup.key === k} on:click={() => (setup = { ...setup, key: k })}>{keyLabel(k)}</button>
+            {/each}
+          </div>
         </div>
-        <div class="row" role="group" aria-label="Before each note, play">
-          <span>Before each note</span>
-          <button type="button" class="sr-tok chip" class:sr-on={setup.ref === null} aria-pressed={setup.ref === null} on:click={() => (setup = { ...setup, ref: null })}>Nothing</button>
-          {#each REFERENCE_NOTES[setup.tonality] as n}
-            <button type="button" class="sr-tok chip" class:sr-on={setup.ref === n} aria-pressed={setup.ref === n} on:click={() => (setup = { ...setup, ref: n })}>Play {nameOf(setup, sample, n)}</button>
-          {/each}
+        <div class="game-row" role="group" aria-label="Before each note, play">
+          <span class="game-row-label">Before each note</span>
+          <div class="game-row-choices">
+            <button type="button" class="sr-tok" class:sr-on={setup.ref === null} aria-pressed={setup.ref === null} on:click={() => (setup = { ...setup, ref: null })}>Nothing</button>
+            {#each REFERENCE_NOTES[setup.tonality] as n}
+              <button type="button" class="sr-tok" class:sr-on={setup.ref === n} aria-pressed={setup.ref === n} on:click={() => (setup = { ...setup, ref: n })}>Play {nameOf(setup, sample, n)}</button>
+            {/each}
+          </div>
+          <p class="game-row-help" data-ref-help>
+            {#if setup.ref === null}Each note plays on its own, with nothing to measure it from. The hardest way.
+            {:else}Every note comes right after <b>{refName}</b>, so you hear how far it is from {refName}.{/if}
+          </p>
         </div>
-        <p class="help" data-ref-help>
-          {#if setup.ref === null}Each note plays on its own, with nothing to measure it from. The hardest way.
-          {:else}Every note comes right after <b>{refName}</b>, so you hear how far it is from {refName}.{/if}
-        </p>
-        <div class="row" role="group" aria-label="Octave">
-          <span>Octave</span>
-          <button type="button" class="sr-tok chip" class:sr-on={!setup.anyOctave} aria-pressed={!setup.anyOctave} on:click={() => (setup = { ...setup, anyOctave: false })}>Where the level puts them</button>
-          <button type="button" class="sr-tok chip" class:sr-on={setup.anyOctave} aria-pressed={setup.anyOctave} on:click={() => (setup = { ...setup, anyOctave: true })}>Any octave</button>
+        <div class="game-row" role="group" aria-label="Octave">
+          <span class="game-row-label">Octave</span>
+          <div class="game-row-choices">
+            <button type="button" class="sr-tok" class:sr-on={!setup.anyOctave} aria-pressed={!setup.anyOctave} on:click={() => (setup = { ...setup, anyOctave: false })}>Where the level puts them</button>
+            <button type="button" class="sr-tok" class:sr-on={setup.anyOctave} aria-pressed={setup.anyOctave} on:click={() => (setup = { ...setup, anyOctave: true })}>Any octave</button>
+          </div>
         </div>
-        <div class="row" role="group" aria-label="Name the notes as">
-          <span>Name as</span>
-          {#each NAME_AS as [v, label]}
-            <button type="button" class="sr-tok chip" class:sr-on={setup.nameAs === v} aria-pressed={setup.nameAs === v} on:click={() => (setup = { ...setup, nameAs: v })}>{label}</button>
-          {/each}
+        <div class="game-row" role="group" aria-label="Name the notes as">
+          <span class="game-row-label">Name as</span>
+          <div class="game-row-choices">
+            {#each NAME_AS as [v, label]}
+              <button type="button" class="sr-tok" class:sr-on={setup.nameAs === v} aria-pressed={setup.nameAs === v} on:click={() => (setup = { ...setup, nameAs: v })}>{label}</button>
+            {/each}
+          </div>
         </div>
         {#if setup.tonality === "minor" && setup.nameAs === "solfege"}
-          <div class="row" role="group" aria-label="Minor in solfège">
-            <span>Minor</span>
-            <button type="button" class="sr-tok chip" class:sr-on={setup.minorAs === "la"} aria-pressed={setup.minorAs === "la"} on:click={() => (setup = { ...setup, minorAs: "la" })}>La-based (la ti do)</button>
-            <button type="button" class="sr-tok chip" class:sr-on={setup.minorAs === "do"} aria-pressed={setup.minorAs === "do"} on:click={() => (setup = { ...setup, minorAs: "do" })}>Do-based (do re me)</button>
+          <div class="game-row" role="group" aria-label="Minor in solfège">
+            <span class="game-row-label">Minor</span>
+            <div class="game-row-choices">
+              <button type="button" class="sr-tok" class:sr-on={setup.minorAs === "la"} aria-pressed={setup.minorAs === "la"} on:click={() => (setup = { ...setup, minorAs: "la" })}>La-based (la ti do)</button>
+              <button type="button" class="sr-tok" class:sr-on={setup.minorAs === "do"} aria-pressed={setup.minorAs === "do"} on:click={() => (setup = { ...setup, minorAs: "do" })}>Do-based (do re me)</button>
+            </div>
           </div>
         {/if}
       </div>
@@ -190,13 +202,3 @@
     {/if}
   </div>
 </EarQuiz>
-
-<style>
-  .shared { display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.6rem; border-top: 1px solid var(--sr-hairline); }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
-  .row > span { font-weight: 800; font-size: 0.85rem; color: var(--sr-ink-2); min-width: 7.5rem; }
-  .chip { font-size: 0.8rem; padding: 0.25rem 0.65rem; }
-  .lead, .help { font-size: 0.82rem; color: var(--sr-ink-2); }
-  .help { margin-top: -0.25rem; padding-left: 7.85rem; }
-  @media (max-width: 36rem) { .help { padding-left: 0; } .row > span { min-width: 100%; } }
-</style>

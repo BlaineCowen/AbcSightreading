@@ -385,15 +385,15 @@
     on:select={(e) => setLevel(e.detail)}
   >
     <div slot="custom"><TuneSetup bind:level={custom} /></div>
-  <div class="settings">
+  <div class="game-opts game-opts-inline">
     <label class="set speed">
-      <span>Speed</span>
+      <span class="game-row-label">Speed</span>
       <span class="pace" aria-hidden="true" title="Slower">🐢</span>
       <input type="range" class="fill-range" min="0.5" max="3" step="0.25" value={pace} on:input={(e) => (gap = 3.5 - Number(e.currentTarget.value))} style="--p: {paceFill}%" aria-label="Speed" aria-valuetext="{gap} seconds a note" title="{gap} s a note" data-tune-speed />
       <span class="pace" aria-hidden="true" title="Faster">🐇</span>
     </label>
     {#if mode === "solo"}
-      <label class="flex items-center gap-2 text-sm font-bold text-sr-ink-2"><input type="checkbox" class="sr-check h-4 w-4" bind:checked={hints} /> Hints</label>
+      <label class="game-check"><input type="checkbox" class="sr-check" bind:checked={hints} /> Hints</label>
     {/if}
   </div>
   </GameLevels>
@@ -515,11 +515,10 @@
 <style>
   .catch { display: flex; flex-direction: column; gap: 1rem; width: 100%; }
   .tabs { display: flex; gap: 0.5rem; justify-content: center; }
-  .settings { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center; justify-content: center; }
   .set { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: 0.9rem; color: var(--sr-ink-2); }
   .speed input { width: 7.5rem; }
   /* Filled from the left up to the thumb, in every browser (Safari's own range shows no fill). */
-  .fill-range { -webkit-appearance: none; appearance: none; height: 10px; border-radius: 999px; background: linear-gradient(to right, var(--sr-action) var(--p), var(--sr-track) var(--p)); cursor: pointer; }
+  .fill-range { -webkit-appearance: none; appearance: none; height: 10px; border-radius: 999px; background: linear-gradient(to right, var(--sr-action) var(--p), var(--sr-hairline) var(--p)); cursor: pointer; }
   .fill-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--sr-raise); border: 3px solid var(--sr-action); box-shadow: 0 1px 3px color-mix(in srgb, var(--sr-ink) 25%, transparent); }
   .fill-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--sr-raise); border: 3px solid var(--sr-action); }
   .fill-range::-moz-range-track { background: transparent; }
@@ -558,7 +557,7 @@
   @keyframes star-pop { from { transform: scale(0) rotate(-40deg); } to { transform: scale(1) rotate(0); } }
   @keyframes fall { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), 125vh) rotate(var(--spin)); } }
   @media (prefers-reduced-motion: reduce) { .win-back, .win, .win :global(.win-pip), .stars svg.lit, .confetti i { animation: none; } .confetti { display: none; } }
-  .caught { font-family: var(--font-display, inherit); font-weight: 700; background: var(--sr-mint); color: var(--sr-mint-ink); border-radius: 999px; padding: 0.2rem 0.8rem; }
+  .caught { font-family: var(--sr-font-display); font-weight: 700; background: var(--sr-mint); color: var(--sr-mint-ink); border-radius: 999px; padding: 0.2rem 0.8rem; }
   .boardwrap { position: relative; }
   .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; justify-content: center; font-size: 0.85rem; font-weight: 700; color: var(--sr-ink-2); margin: -0.25rem 0 0; }
   .legend span { display: inline-flex; align-items: center; gap: 0.35rem; }

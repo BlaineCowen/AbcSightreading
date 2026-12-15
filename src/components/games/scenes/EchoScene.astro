@@ -1,0 +1,288 @@
+---
+/**
+ * Rhythm Echo card scene: a "Listen" bar with a speaker icon on the left, and
+ * its matching echo bar tapped back beside it on the right as notes light blue.
+ */
+---
+
+<svg
+  class="scene"
+  viewBox="0 0 340 104"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+  aria-hidden="true"
+>
+  <!-- Left panel: Listen bar -->
+  <rect x="8" y="8" width="144" height="88" rx="14" class="panel-listen" />
+  <rect x="18" y="15" width="70" height="20" rx="10" class="badge-listen" />
+  <!-- Speaker icon -->
+  <path d="M27 22.5 L30.5 22.5 L34.5 19.2 L34.5 30.8 L30.5 27.5 L27 27.5 Z" class="spk" />
+  <path d="M37.2 22.3 C38.8 23.8 38.8 26.2 37.2 27.7" class="wave w1" />
+  <path d="M39.8 20.2 C42.4 22.8 42.4 27.2 39.8 29.8" class="wave w2" />
+  <text x="47" y="29" class="badge-text-listen">Listen</text>
+
+  <!-- Listen staff + rhythm (quarter, beamed eighths, quarter) -->
+  <line x1="20" y1="74" x2="140" y2="74" class="staff" />
+  <circle cx="36" cy="74" r="10" class="listen-halo lh1" />
+  <circle cx="67" cy="74" r="10" class="listen-halo lh2" />
+  <circle cx="88" cy="74" r="10" class="listen-halo lh3" />
+  <circle cx="120" cy="74" r="10" class="listen-halo lh4" />
+  <g class="ln ln1">
+    <ellipse cx="36" cy="74" rx="5.2" ry="3.8" transform="rotate(-20 36 74)" />
+    <line x1="40.6" y1="72.6" x2="40.6" y2="46" class="stem" />
+  </g>
+  <line x1="70.7" y1="46" x2="93.5" y2="46" class="beam-bar ln-b" />
+  <g class="ln ln2">
+    <ellipse cx="67" cy="74" rx="5.2" ry="3.8" transform="rotate(-20 67 74)" />
+    <line x1="71.6" y1="72.6" x2="71.6" y2="46" class="stem" />
+  </g>
+  <g class="ln ln3">
+    <ellipse cx="88" cy="74" rx="5.2" ry="3.8" transform="rotate(-20 88 74)" />
+    <line x1="92.6" y1="72.6" x2="92.6" y2="46" class="stem" />
+  </g>
+  <g class="ln ln4">
+    <ellipse cx="120" cy="74" rx="5.2" ry="3.8" transform="rotate(-20 120 74)" />
+    <line x1="124.6" y1="72.6" x2="124.6" y2="46" class="stem" />
+  </g>
+
+  <!-- Center echo handoff arrow -->
+  <g class="handoff">
+    <line x1="158" y1="54" x2="177" y2="54" class="arrow-shaft" />
+    <polyline points="171,48 178,54 171,60" class="arrow-head" />
+  </g>
+
+  <!-- Right panel: Echo bar -->
+  <rect x="188" y="8" width="144" height="88" rx="14" class="panel-echo" />
+  <rect x="198" y="15" width="60" height="20" rx="10" class="badge-echo" />
+  <circle cx="211" cy="25" r="3.4" class="echo-dot" />
+  <text x="219" y="29" class="badge-text-echo">Echo</text>
+
+  <!-- Echo staff + matching rhythm lighting up in blue -->
+  <line x1="200" y1="74" x2="320" y2="74" class="staff" />
+  <g class="en en1">
+    <ellipse cx="216" cy="74" rx="5.2" ry="3.8" transform="rotate(-20 216 74)" />
+    <line x1="220.6" y1="72.6" x2="220.6" y2="46" class="stem" />
+    <circle cx="216" cy="86" r="2.8" class="tap-pip" />
+  </g>
+  <line x1="250.7" y1="46" x2="273.5" y2="46" class="beam-bar en-b" />
+  <g class="en en2">
+    <ellipse cx="247" cy="74" rx="5.2" ry="3.8" transform="rotate(-20 247 74)" />
+    <line x1="251.6" y1="72.6" x2="251.6" y2="46" class="stem" />
+    <circle cx="247" cy="86" r="2.8" class="tap-pip" />
+  </g>
+  <g class="en en3">
+    <ellipse cx="268" cy="74" rx="5.2" ry="3.8" transform="rotate(-20 268 74)" />
+    <line x1="272.6" y1="72.6" x2="272.6" y2="46" class="stem" />
+    <circle cx="268" cy="86" r="2.8" class="tap-pip" />
+  </g>
+  <g class="en en4">
+    <ellipse cx="300" cy="74" rx="5.2" ry="3.8" transform="rotate(-20 300 74)" />
+    <line x1="304.6" y1="72.6" x2="304.6" y2="46" class="stem" />
+    <circle cx="300" cy="86" r="2.8" class="tap-pip" />
+  </g>
+</svg>
+
+<style>
+  .scene {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .panel-listen {
+    fill: color-mix(in srgb, var(--sr-mint) 26%, var(--sr-paper));
+    stroke: color-mix(in srgb, var(--sr-mint-ink) 16%, var(--sr-paper));
+    stroke-width: 1.2;
+  }
+  .panel-echo {
+    fill: color-mix(in srgb, var(--sr-action) 6%, var(--sr-paper));
+    stroke: color-mix(in srgb, var(--sr-action) 24%, var(--sr-paper));
+    stroke-width: 1.2;
+  }
+  .badge-listen {
+    fill: var(--sr-mint);
+  }
+  .badge-echo {
+    fill: color-mix(in srgb, var(--sr-action) 16%, var(--sr-paper));
+  }
+  .spk {
+    fill: var(--sr-mint-ink);
+  }
+  .wave {
+    stroke: var(--sr-mint-ink);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    fill: none;
+  }
+  .badge-text-listen {
+    fill: var(--sr-mint-ink);
+    font-family: var(--sr-font-body);
+    font-size: 10.5px;
+    font-weight: 800;
+  }
+  .badge-text-echo {
+    fill: var(--sr-action);
+    font-family: var(--sr-font-body);
+    font-size: 10.5px;
+    font-weight: 800;
+  }
+  .echo-dot {
+    fill: var(--sr-action);
+  }
+  .staff {
+    stroke: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper));
+    stroke-width: 1.5;
+  }
+  .stem {
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+  .beam-bar {
+    stroke-width: 4;
+    stroke-linecap: butt;
+  }
+  .arrow-shaft,
+  .arrow-head {
+    stroke: color-mix(in srgb, var(--sr-action) 55%, var(--sr-paper));
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+  }
+
+  .ln,
+  .ln-b {
+    fill: var(--sr-bar);
+    stroke: var(--sr-bar);
+  }
+  .en,
+  .en-b {
+    fill: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper));
+    stroke: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper));
+  }
+  .tap-pip {
+    fill: var(--sr-action);
+    stroke: none;
+    opacity: 0;
+  }
+  .listen-halo {
+    fill: var(--sr-mint);
+    opacity: 0;
+  }
+
+  /* Calm 6.4s call-and-response loop (offset slightly so Echo lights visibly right away) */
+  .w1 { animation: ec-w1 6.4s ease-in-out -3.2s infinite; }
+  .w2 { animation: ec-w2 6.4s ease-in-out -3.2s infinite; }
+  .lh1 { animation: ec-h1 6.4s linear -3.2s infinite; }
+  .lh2 { animation: ec-h2 6.4s linear -3.2s infinite; }
+  .lh3 { animation: ec-h3 6.4s linear -3.2s infinite; }
+  .lh4 { animation: ec-h4 6.4s linear -3.2s infinite; }
+  .ln1 { animation: ec-l1 6.4s linear -3.2s infinite; }
+  .ln2, .ln-b { animation: ec-l2 6.4s linear -3.2s infinite; }
+  .ln3 { animation: ec-l3 6.4s linear -3.2s infinite; }
+  .ln4 { animation: ec-l4 6.4s linear -3.2s infinite; }
+  .handoff { animation: ec-hand 6.4s ease-in-out -3.2s infinite; }
+  .en1 { animation: ec-e1 6.4s linear -3.2s infinite; }
+  .en2, .en-b { animation: ec-e2 6.4s linear -3.2s infinite; }
+  .en3 { animation: ec-e3 6.4s linear -3.2s infinite; }
+  .en4 { animation: ec-e4 6.4s linear -3.2s infinite; }
+  .en1 .tap-pip { animation: ec-p1 6.4s linear -3.2s infinite; }
+  .en2 .tap-pip { animation: ec-p2 6.4s linear -3.2s infinite; }
+  .en3 .tap-pip { animation: ec-p3 6.4s linear -3.2s infinite; }
+  .en4 .tap-pip { animation: ec-p4 6.4s linear -3.2s infinite; }
+
+  @keyframes ec-h1 { 0%, 4% { opacity: 0; } 6%, 17% { opacity: 0.9; } 20%, 100% { opacity: 0; } }
+  @keyframes ec-h2 { 0%, 16% { opacity: 0; } 18%, 27% { opacity: 0.9; } 30%, 100% { opacity: 0; } }
+  @keyframes ec-h3 { 0%, 24% { opacity: 0; } 26%, 35% { opacity: 0.9; } 38%, 100% { opacity: 0; } }
+  @keyframes ec-h4 { 0%, 32% { opacity: 0; } 34%, 43% { opacity: 0.9; } 46%, 100% { opacity: 0; } }
+
+  @keyframes ec-w1 {
+    0%, 42% { opacity: 1; }
+    46%, 94% { opacity: 0.25; }
+    100% { opacity: 1; }
+  }
+  @keyframes ec-w2 {
+    0%, 6%, 20%, 34% { opacity: 0.3; }
+    12%, 26%, 40% { opacity: 1; }
+    46%, 100% { opacity: 0.2; }
+  }
+  @keyframes ec-l1 {
+    0%, 4% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+    6%, 17% { fill: var(--sr-mint-ink); stroke: var(--sr-mint-ink); }
+    20%, 100% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+  }
+  @keyframes ec-l2 {
+    0%, 16% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+    18%, 27% { fill: var(--sr-mint-ink); stroke: var(--sr-mint-ink); }
+    30%, 100% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+  }
+  @keyframes ec-l3 {
+    0%, 24% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+    26%, 35% { fill: var(--sr-mint-ink); stroke: var(--sr-mint-ink); }
+    38%, 100% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+  }
+  @keyframes ec-l4 {
+    0%, 32% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+    34%, 43% { fill: var(--sr-mint-ink); stroke: var(--sr-mint-ink); }
+    46%, 100% { fill: var(--sr-bar); stroke: var(--sr-bar); }
+  }
+  @keyframes ec-hand {
+    0%, 38% { opacity: 0.4; transform: translateX(0); }
+    46% { opacity: 1; transform: translateX(2px); }
+    56%, 100% { opacity: 0.55; transform: translateX(0); }
+  }
+
+  @keyframes ec-e1 {
+    0%, 50% { fill: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper)); stroke: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper)); }
+    52%, 92% { fill: var(--sr-action); stroke: var(--sr-action); }
+    96%, 100% { fill: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper)); stroke: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper)); }
+  }
+  @keyframes ec-e2 {
+    0%, 62% { fill: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper)); stroke: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper)); }
+    64%, 92% { fill: var(--sr-action); stroke: var(--sr-action); }
+    96%, 100% { fill: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper)); stroke: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper)); }
+  }
+  @keyframes ec-e3 {
+    0%, 70% { fill: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper)); stroke: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper)); }
+    72%, 92% { fill: var(--sr-action); stroke: var(--sr-action); }
+    96%, 100% { fill: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper)); stroke: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper)); }
+  }
+  @keyframes ec-e4 {
+    0%, 79% { fill: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper)); stroke: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper)); }
+    81%, 92% { fill: var(--sr-action); stroke: var(--sr-action); }
+    96%, 100% { fill: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper)); stroke: color-mix(in srgb, var(--sr-bar) 26%, var(--sr-paper)); }
+  }
+
+  @keyframes ec-p1 {
+    0%, 50% { opacity: 0; }
+    52%, 62% { opacity: 1; }
+    70%, 100% { opacity: 0; }
+  }
+  @keyframes ec-p2 {
+    0%, 62% { opacity: 0; }
+    64%, 72% { opacity: 1; }
+    78%, 100% { opacity: 0; }
+  }
+  @keyframes ec-p3 {
+    0%, 70% { opacity: 0; }
+    72%, 80% { opacity: 1; }
+    86%, 100% { opacity: 0; }
+  }
+  @keyframes ec-p4 {
+    0%, 79% { opacity: 0; }
+    81%, 91% { opacity: 1; }
+    95%, 100% { opacity: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .w1, .w2, .listen-halo, .ln, .ln-b, .handoff, .en, .en-b, .tap-pip {
+      animation: none;
+    }
+    .en1, .en2, .en3, .en-b {
+      fill: var(--sr-action);
+      stroke: var(--sr-action);
+    }
+    .en3 .tap-pip {
+      opacity: 1;
+    }
+  }
+</style>

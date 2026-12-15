@@ -43,44 +43,53 @@
 </script>
 
 <div class="setup" data-tune-setup>
-  <div class="row" role="group" aria-label="Notes">
-    <span>Notes</span>
-    {#each NOTES as n}
-      <button type="button" class="sr-tok chip" class:sr-on={notes.includes(n)} aria-pressed={notes.includes(n)} on:click={() => (notes = toggle(notes, n))}>{n}</button>
-    {/each}
-  </div>
-  <div class="row" role="group" aria-label="Moves">
-    <span>Moves</span>
-    {#each MOVES as [m, label]}
-      <button type="button" class="sr-tok chip" class:sr-on={moves.includes(m)} aria-pressed={moves.includes(m)} on:click={() => (moves = toggle(moves, m))}>{label}</button>
-    {/each}
-  </div>
-  <div class="row" role="group" aria-label="Start on">
-    <span>Start on</span>
-    {#each byPitch(notes) as n}
-      <button type="button" class="sr-tok chip" class:sr-on={starts.includes(n)} aria-pressed={starts.includes(n)} on:click={() => (starts = toggle(starts, n))}>{n}</button>
-    {/each}
-    {#if !chosenStarts.length}<em class="text-xs text-sr-muted">any note</em>{/if}
-  </div>
-  <div class="row" role="group" aria-label="End on">
-    <span>End on</span>
-    {#each [...byPitch(notes).filter((n) => /^(do|high do)$/.test(n)), null] as n}
-      <button type="button" class="sr-tok chip" class:sr-on={endOn === n} aria-pressed={endOn === n} on:click={() => (endOn = n)}>{n ?? "Any note"}</button>
-    {/each}
-  </div>
-  <div class="row" role="group" aria-label="Notes in a tune">
-    <span>Length</span>
-    {#each LENGTHS as n}
-      <button type="button" class="sr-tok chip" class:sr-on={length === n} aria-pressed={length === n} on:click={() => (length = n)}>{n}</button>
-    {/each}
+  <div class="game-opts" style="--game-label-w: 5.5rem">
+    <div class="game-row" role="group" aria-label="Notes">
+      <span class="game-row-label">Notes</span>
+      <div class="game-row-choices">
+        {#each NOTES as n}
+          <button type="button" class="sr-tok" class:sr-on={notes.includes(n)} aria-pressed={notes.includes(n)} on:click={() => (notes = toggle(notes, n))}>{n}</button>
+        {/each}
+      </div>
+    </div>
+    <div class="game-row" role="group" aria-label="Moves">
+      <span class="game-row-label">Moves</span>
+      <div class="game-row-choices">
+        {#each MOVES as [m, label]}
+          <button type="button" class="sr-tok" class:sr-on={moves.includes(m)} aria-pressed={moves.includes(m)} on:click={() => (moves = toggle(moves, m))}>{label}</button>
+        {/each}
+      </div>
+    </div>
+    <div class="game-row" role="group" aria-label="Start on">
+      <span class="game-row-label">Start on</span>
+      <div class="game-row-choices">
+        {#each byPitch(notes) as n}
+          <button type="button" class="sr-tok" class:sr-on={starts.includes(n)} aria-pressed={starts.includes(n)} on:click={() => (starts = toggle(starts, n))}>{n}</button>
+        {/each}
+        {#if !chosenStarts.length}<em class="text-xs text-sr-muted">any note</em>{/if}
+      </div>
+    </div>
+    <div class="game-row" role="group" aria-label="End on">
+      <span class="game-row-label">End on</span>
+      <div class="game-row-choices">
+        {#each [...byPitch(notes).filter((n) => /^(do|high do)$/.test(n)), null] as n}
+          <button type="button" class="sr-tok" class:sr-on={endOn === n} aria-pressed={endOn === n} on:click={() => (endOn = n)}>{n ?? "Any note"}</button>
+        {/each}
+      </div>
+    </div>
+    <div class="game-row" role="group" aria-label="Notes in a tune">
+      <span class="game-row-label">Length</span>
+      <div class="game-row-choices">
+        {#each LENGTHS as n}
+          <button type="button" class="sr-tok" class:sr-on={length === n} aria-pressed={length === n} on:click={() => (length = n)}>{n}</button>
+        {/each}
+      </div>
+    </div>
   </div>
   {#if problem}<p class="text-sm text-sr-danger" role="alert" data-tune-problem>{problem}</p>
-  {:else}<p class="text-xs text-sr-muted">Tunes of {length} notes on {byPitch(notes).map((n) => sylOf(stepOf(n))).join(" ")}, moving by {level.moves}{endOn ? `, ending on ${endOn}` : ""}.</p>{/if}
+  {:else}<p class="game-lead">Tunes of {length} notes on {byPitch(notes).map((n) => sylOf(stepOf(n))).join(" ")}, moving by {level.moves}{endOn ? `, ending on ${endOn}` : ""}.</p>{/if}
 </div>
 
 <style>
-  .setup { display: flex; flex-direction: column; gap: 0.5rem; }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
-  .row > span { font-weight: 800; font-size: 0.85rem; color: var(--sr-ink-2); min-width: 4.5rem; }
-  .chip { font-size: 0.8rem; padding: 0.25rem 0.65rem; }
+  .setup { display: flex; flex-direction: column; gap: 0.55rem; }
 </style>

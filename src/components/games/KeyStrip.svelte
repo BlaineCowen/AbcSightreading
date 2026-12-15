@@ -37,7 +37,7 @@
   .float { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0.75rem; pointer-events: none; z-index: 5; }
   .card { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; max-width: 100%; padding: 1rem 1.4rem; border-radius: 24px; background: var(--sr-butter); color: var(--sr-butter-ink); font-weight: 800; box-shadow: 0 14px 40px color-mix(in srgb, var(--sr-ink) 28%, transparent); animation: pop 220ms cubic-bezier(.2, 1.4, .4, 1); }
   .card.tune { background: var(--sr-action); color: var(--sr-action-ink); }
-  .label { font-family: var(--font-display, inherit); font-size: 1.5rem; line-height: 1.1; }
+  .label { font-family: var(--sr-font-display); font-size: 1.5rem; line-height: 1.1; }
   .chord, .n { border-radius: 999px; padding: 0.25rem 0.7rem; background: var(--sr-raise); color: var(--sr-ink-2); transition: transform 90ms ease, background 90ms ease; }
   .chord { font-size: 1.05rem; }
   .notes { display: flex; gap: 0.3rem; flex-wrap: wrap; justify-content: center; }

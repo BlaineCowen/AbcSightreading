@@ -64,3 +64,24 @@ export function missedAt(beatAt: number[], named: number, now: number, graceSec 
   const over = beatAt[named + 1];
   return over !== undefined && now > over + graceSec ? named : null;
 }
+
+/**
+ * Where the music is, in beats (the endless staff, Blaine, 15 December 2026:
+ * a new line every eight notes gave no time to look at it; "continuously
+ * flowing ... from left to right, and it's auto-generating as it goes").
+ * Note i's beat runs from `beatAt[i]` to `beatAt[i + 1]`, so the position is
+ * i plus how far through that beat `now` is. Before the first beat (the
+ * count-in) it is negative, at the first beat's length. The staff slides by
+ * this, so each note crosses the "now" band exactly during its own beat,
+ * whatever the tempo.
+ */
+export function beatPosAt(beatAt: number[], now: number, firstBeatSec: number): number {
+  const first = beatAt[0];
+  if (first === undefined) return 0;
+  if (now < first) return (now - first) / firstBeatSec;
+  for (let i = beatAt.length - 2; i >= 0; i--) {
+    const a = beatAt[i]!, b = beatAt[i + 1]!;
+    if (now >= a) return i + Math.min(1, (now - a) / (b - a));
+  }
+  return beatAt.length - 1;
+}

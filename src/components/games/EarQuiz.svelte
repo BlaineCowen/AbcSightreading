@@ -261,7 +261,7 @@
       </div>
     </div>
   {:else if phase === "idle"}
-    <button class="sr-btn start" on:click={start} disabled={!!problem}><Play size={18} /> Start</button>
+    <button class="sr-btn game-start" on:click={start} disabled={!!problem}><Play size={18} aria-hidden="true" /> Start</button>
     {#if hint}<p class="text-xs text-sr-muted text-center">{hint}</p>{/if}
   {:else if round}
     <div class="play">
@@ -324,7 +324,6 @@
 
 <style>
   .ear { width: 100%; max-width: 46rem; display: flex; flex-direction: column; gap: 1rem; align-items: stretch; }
-  .start { align-self: center; font-size: 1.15rem; padding: 0.8rem 2.2rem; display: inline-flex; gap: 0.5rem; align-items: center; }
   .play { display: flex; flex-direction: column; gap: 1rem; }
   .dots { display: flex; gap: 6px; justify-content: center; }
   .dot { width: 14px; height: 14px; border-radius: 999px; background: var(--sr-track); border: 2px solid transparent; }
@@ -333,14 +332,14 @@
   .dot.no { background: var(--sr-danger); }
   .prompt { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
   .cards { display: flex; align-items: center; gap: 0.6rem; }
-  .pc { display: grid; place-items: center; min-width: 5.2rem; height: 4.2rem; padding: 0 0.9rem; border-radius: 20px; background: var(--sr-raise); border: 3px solid var(--sr-hairline); font-family: var(--font-display, inherit); font-size: 2rem; font-weight: 800; color: var(--sr-ink); transition: transform 120ms ease, background 120ms ease; }
+  .pc { display: grid; place-items: center; min-width: 5.2rem; height: 4.2rem; padding: 0 0.9rem; border-radius: 20px; background: var(--sr-raise); border: 3px solid var(--sr-hairline); font-family: var(--sr-font-display); font-size: 2rem; font-weight: 800; color: var(--sr-ink); transition: transform 120ms ease, background 120ms ease; }
   .pc.ask { color: var(--sr-ink-2); }
   .pc.now { background: var(--sr-butter); color: var(--sr-butter-ink); border-color: var(--sr-butter-ink); transform: scale(1.08); }
   .arrow { font-size: 1.5rem; color: var(--sr-ink-2); }
   .say { font-weight: 800; color: var(--sr-ink-2); }
   .board { position: relative; min-height: 12rem; display: flex; align-items: center; }
   .tiles { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(max(5.5rem, calc(100% / var(--cols) - 0.6rem)), 1fr)); gap: 0.6rem; }
-  .tile { position: relative; min-height: 5.5rem; padding: 0.5rem; border-radius: 22px; background: var(--sr-sky); color: var(--sr-sky-ink); font-family: var(--font-display, inherit); font-size: 1.9rem; font-weight: 800; line-height: 1.1; border: 3px solid transparent; transition: transform 80ms ease; }
+  .tile { position: relative; min-height: 5.5rem; padding: 0.5rem; border-radius: 22px; background: var(--sr-sky); color: var(--sr-sky-ink); font-family: var(--sr-font-display); font-size: 1.9rem; font-weight: 800; line-height: 1.1; border: 3px solid transparent; transition: transform 80ms ease; }
   .tile.long { font-size: 1.15rem; }
   .tile:not(:disabled):hover { transform: translateY(-2px); }
   .tile:not(:disabled):active { transform: scale(0.97); }
@@ -354,7 +353,7 @@
   .earn { text-align: center; font-size: 0.8rem; color: var(--sr-mint-ink); font-weight: 700; }
   .result { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: 1.25rem; border-radius: 28px; background: var(--sr-mint); color: var(--sr-mint-ink); text-align: center; }
   .result :global(button) { display: inline-flex; gap: 0.4rem; align-items: center; }
-  .big { font-family: var(--font-display, inherit); font-size: 2rem; font-weight: 800; }
+  .big { font-family: var(--sr-font-display); font-size: 2rem; font-weight: 800; }
   .stars { display: flex; gap: 0.3rem; }
   .stars :global(.lit) { color: var(--sr-butter-ink); fill: var(--sr-butter); }
   .stars :global(.dim) { opacity: 0.3; }

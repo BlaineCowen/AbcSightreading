@@ -44,3 +44,27 @@ describe("answering in time", () => {
     expect(missedAt(beatAt, 3, 9)).toBeNull();
   });
 });
+
+describe("the staff's place", () => {
+  test("in beats: negative in the count-in, through each beat at its own length", async () => {
+    const { beatPosAt } = await import("../../src/lib/games/tempo-climb");
+    const beatAt = [2, 3, 3.5];
+    expect(beatPosAt(beatAt, 0, 1)).toBe(-2);
+    expect(beatPosAt(beatAt, 2.5, 1)).toBe(0.5);
+    expect(beatPosAt(beatAt, 3.25, 1)).toBe(1.5);
+    expect(beatPosAt(beatAt, 9, 1)).toBe(2);
+    expect(beatPosAt([], 9, 1)).toBe(0);
+  });
+  test("property: never goes back as time goes on", async () => {
+    const { beatPosAt } = await import("../../src/lib/games/tempo-climb");
+    fc.assert(
+      fc.property(fc.array(fc.double({ min: 0.1, max: 2, noNaN: true }), { minLength: 1, maxLength: 20 }), fc.array(fc.double({ min: 0, max: 40, noNaN: true }), { minLength: 2, maxLength: 30 }), (gaps, times) => {
+        const beatAt: number[] = [1];
+        for (const g of gaps) beatAt.push(beatAt[beatAt.length - 1]! + g);
+        const ts = [...times].sort((a, b) => a - b);
+        const ps = ts.map((t) => beatPosAt(beatAt, t, 0.5));
+        return ps.every((p, i) => i === 0 || p >= ps[i - 1]! - 1e-9);
+      })
+    );
+  });
+});

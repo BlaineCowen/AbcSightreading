@@ -78,11 +78,11 @@
 
 <div class="picker" data-staff-picker>
   <div class="quick" role="group" aria-label="Quick choices">
-    <button type="button" class="sr-tok chip" on:click={() => set(staffOnly().filter((s) => onLine(clef, s)))}>The lines</button>
-    <button type="button" class="sr-tok chip" on:click={() => set(staffOnly().filter((s) => !onLine(clef, s)))}>The spaces</button>
-    <button type="button" class="sr-tok chip" on:click={() => set(staffOnly())}>The staff</button>
-    <button type="button" class="sr-tok chip" on:click={() => set(steps)}>Everything</button>
-    <button type="button" class="sr-tok chip" on:click={() => set([])}>Clear</button>
+    <button type="button" class="sr-tok" on:click={() => set(staffOnly().filter((s) => onLine(clef, s)))}>The lines</button>
+    <button type="button" class="sr-tok" on:click={() => set(staffOnly().filter((s) => !onLine(clef, s)))}>The spaces</button>
+    <button type="button" class="sr-tok" on:click={() => set(staffOnly())}>The staff</button>
+    <button type="button" class="sr-tok" on:click={() => set(steps)}>Everything</button>
+    <button type="button" class="sr-tok" on:click={() => set([])}>Clear</button>
   </div>
   <div class="scroll">
     <div class="box" bind:this={box}>
@@ -97,25 +97,27 @@
       </div>
     </div>
   </div>
-  <p class="hint">Tap a note to make it fall, tap it again to leave it out. {chosen.length} chosen.</p>
+  <p class="game-lead">Tap a note to make it fall, tap it again to leave it out. {chosen.length} chosen.</p>
 </div>
 
 <style>
-  .picker { display: flex; flex-direction: column; gap: 0.6rem; }
-  .quick { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-  .chip { font-size: 0.8rem; padding: 0.25rem 0.65rem; }
+  .picker { display: flex; flex-direction: column; gap: 0.65rem; }
+  .quick { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .quick :global(.sr-tok) { font-size: 0.84rem; padding: 0.32rem 0.85rem; min-height: 2.15rem; }
   /* On a phone the staff keeps notes a finger wide and scrolls sideways; wider, it fits. */
-  .scroll { overflow-x: auto; border-radius: 22px; background: #fff; border: 1px solid var(--sr-hairline); }
+  .scroll { overflow-x: auto; border-radius: 20px; background: var(--sr-paper); border: 1.5px solid var(--sr-hairline); }
   .box { position: relative; min-width: 34rem; padding-bottom: 2.1rem; }
   .paper :global(svg) { display: block; }
   .paper :global(.abcjs-note) { fill: var(--sr-action); transition: fill 120ms ease; }
-  .paper :global(.abcjs-note.off) { fill: #b9c1d0; }
+  .paper :global(.abcjs-note.off) { fill: var(--sr-faint); }
   .cols { position: absolute; inset: 0; }
   .col { position: absolute; top: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 0.35rem; border-radius: 14px; background: transparent; }
   .col:hover { background: color-mix(in srgb, var(--sr-action) 8%, transparent); }
-  .col:focus-visible { outline: 2px solid var(--sr-action); outline-offset: -2px; }
-  .name { min-width: 1.7rem; padding: 0.1rem 0.3rem; border-radius: 999px; font-size: 0.78rem; font-weight: 800; color: var(--sr-ink-2); background: var(--sr-track); line-height: 1.3; }
+  .col:focus-visible { outline: 2px solid var(--sr-action-fg); outline-offset: -2px; }
+  .name { min-width: 1.7rem; padding: 0.1rem 0.32rem; border-radius: 999px; font-size: 0.78rem; font-weight: 800; color: var(--sr-ink-2); background: var(--sr-track); line-height: 1.3; }
   .name sub { font-size: 0.6rem; }
   .col.on .name { background: var(--sr-action); color: var(--sr-action-ink); }
-  .hint { font-size: 0.8rem; color: var(--sr-ink-2); }
+  @media (pointer: coarse) {
+    .quick :global(.sr-tok) { min-height: 44px; }
+  }
 </style>
