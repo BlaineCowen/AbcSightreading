@@ -9,6 +9,7 @@
  * never the problem), so a failure this cannot place gets no pill.
  */
 
+import { NO_NOTES_MESSAGE } from "./skip-settings";
 import { failureHint, span, tightestPart, type FailureContext } from "./failure-hint";
 
 /** A change the page can make for the reader. */
@@ -71,6 +72,8 @@ export function choralAdvice(ctx: FailureContext): FailureAdvice {
  */
 export function unisonAdvice(message: string, ctx: { maxSkip: number; exactSkips: boolean; tiesOn: boolean }): FailureAdvice {
   const m = message.toLowerCase();
+  // Which notes to sing is the reader's choice, so no button guesses it.
+  if (message === NO_NOTES_MESSAGE) return { message, pill: "notes", target: "degrees", fix: null };
   if (/in (the selected )?range|tonic notes|widen the range/.test(m)) {
     // The generator's own words for the first two said what failed, not why.
     const said = /^no valid notes found in range/.test(m)

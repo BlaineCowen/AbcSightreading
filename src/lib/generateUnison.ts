@@ -51,7 +51,7 @@ import {
   skipsWantedFor,
   SKIP_DRAWS,
 } from "./unison-phrasing";
-import { degreesConnected, NO_LANDING_MESSAGE } from "./skip-settings";
+import { degreesConnected, NO_LANDING_MESSAGE, NO_NOTES_MESSAGE } from "./skip-settings";
 import { SettingsError } from "./settings-error";
 import {
   drawDynamics,
@@ -778,7 +778,7 @@ function generateChordProgression(
   // );
 
   if (bassRangeNoteList.length === 0) {
-    throw new Error(
+    throw new SettingsError(
       "No valid notes found in range for the selected scale degrees"
     );
   }
@@ -799,7 +799,7 @@ function generateChordProgression(
       ).map((n) => n.pitchValue)
     );
     if (live.size === 0) {
-      throw new Error(
+      throw new SettingsError(
         "With these skips the line would get stuck on a note it cannot leave in this range. Add a skip, select the notes in between, or widen the range."
       );
     }
@@ -817,7 +817,7 @@ function generateChordProgression(
   // );
 
   if (tonicNotes.length === 0) {
-    throw new Error(
+    throw new SettingsError(
       "No tonic notes found in the selected range and scale degrees. Please adjust the settings."
     );
   }
@@ -2926,6 +2926,8 @@ function createNewSrOnce(params: any) {
     // failed 28 generations in 40, because di had nowhere to go but up to re.
     for (const d of sharpScaleDegrees) (params.scaleDegrees as Set<number>).add((d + 1) % 7);
     for (const d of flatScaleDegrees) (params.scaleDegrees as Set<number>).add((d + 6) % 7);
+    // Nothing selected at all: no range can help, so it does not say "range".
+    if ((params.scaleDegrees as Set<number>).size === 0) throw new SettingsError(NO_NOTES_MESSAGE);
 
 
     // Flat 3 has no chord in the shared list, so it could never be written.
@@ -3049,7 +3051,7 @@ function createNewSrOnce(params: any) {
       maxSkip !== askedSkips &&
       !degreesConnected([...(params.scaleDegrees as Set<number>)].map((d) => d + 1), maxSkip)
     ) {
-      throw new Error(NO_LANDING_MESSAGE);
+      throw new SettingsError(NO_LANDING_MESSAGE);
     }
     // Sung lines step through sixteenths: a 3rd at most onto or off one.
     const shortCaps: ShortCaps =

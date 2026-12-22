@@ -215,6 +215,9 @@ export function readSkipParams(params: URLSearchParams): SkipSettings | null {
   });
 }
 
+/** What the page and the generator say when no scale degree is selected, natural or altered. */
+export const NO_NOTES_MESSAGE = "No notes are selected. Choose at least one, then try again.";
+
 /**
  * What the page and the generator say when exact skips are on, no selected
  * rhythm sings a note value a skip may land on (landablePolicy), and by step

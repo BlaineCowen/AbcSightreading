@@ -139,7 +139,7 @@
   import { UNISON_PRESET_STORE, type SavedPreset } from "../lib/preset-storage";
   import { landablePolicy, type SkipDir } from "../lib/skip-policy";
   import {
-    ALL_LAND_ON, DEGREE_NAMES, DIR_ARROWS, LAND_ON_CHOICES, NO_LANDING_MESSAGE, SKIP_CHIPS, addExtraSkip, degreesConnected, withoutShortSkips,
+    ALL_LAND_ON, DEGREE_NAMES, DIR_ARROWS, LAND_ON_CHOICES, NO_LANDING_MESSAGE, NO_NOTES_MESSAGE, SKIP_CHIPS, addExtraSkip, degreesConnected, withoutShortSkips,
     policyFor, readSkipParams, setExactOn, skipSettingsFrom, togglePattern, toggleLandOn, writeSkipParams, PAGE_DEFAULT_LAND_ON,
     type SkipSettings,
     writeOverProgression,
@@ -3600,6 +3600,15 @@
       ...(majorInPool ? [selectedScaleDegrees] : []),
       ...(minorInPool ? [minorScaleDegrees] : []),
     ];
+    // No note selected in a mode that may be drawn: nothing can be written.
+    const noNotes =
+      (majorInPool && !(selectedScaleDegrees.size + selectedSharpDegrees.size + selectedFlatDegrees.size)) ||
+      (minorInPool && !(minorScaleDegrees.size + minorSharpDegrees.size + minorFlatDegrees.size));
+    if (!rhythmOnly && noNotes) {
+      error = NO_NOTES_MESSAGE;
+      isLoading = false;
+      return;
+    }
     const unconnected = degreeSets.find(
       (d) => !degreesConnected(Array.from(d), landablePolicy(skipPolicy, selectedRhythms))
     );
@@ -6360,7 +6369,7 @@
           <div class="space-y-5">
             <!-- Scale Degrees: the major selector while a major key is in the pool,
                  the minor one beside it while a minor key is. -->
-            <div class="flex flex-wrap gap-x-10 gap-y-5">
+            <div class="flex flex-wrap gap-x-10 gap-y-5" data-fix="degrees">
             {#if majorInPool}
             <div class="space-y-2">
               <p class="sr-label">Scale Degrees{minorInPool ? " (major)" : ""}</p>

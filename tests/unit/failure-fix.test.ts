@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { choralAdvice, unisonAdvice, widenedRange } from "../../src/lib/failure-fix";
-import { NO_LANDING_MESSAGE } from "../../src/lib/skip-settings";
+import { NO_LANDING_MESSAGE, NO_NOTES_MESSAGE } from "../../src/lib/skip-settings";
 
 const part = (name: string, low: number, high: number) => ({ name, range: [low, high] as [number, number] });
 const tenorBass = [part("Tenor", 14, 23), part("Baritone", 6, 17), part("Bass", 2, 13)];
@@ -46,6 +46,12 @@ describe("Unison: the pill a message points at", () => {
       expect(a.pill).toBe("notes");
       expect(a.fix?.action).toEqual({ kind: "widenRange" });
     }
+  });
+  test("no notes selected: Notes, the degrees, and no range button", () => {
+    const a = u(NO_NOTES_MESSAGE);
+    expect(a.pill).toBe("notes");
+    expect(a.target).toBe("degrees");
+    expect(a.fix).toBeNull();
   });
   test("Max skip: Notes, one larger", () => {
     const a = u("The gap between selected scale degrees is larger than the Max Skip. Please increase Max Skip or select more notes to fill the gap.");
