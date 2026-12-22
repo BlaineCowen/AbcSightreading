@@ -57,11 +57,10 @@ try {
     (b as HTMLButtonElement | undefined)?.click();
   });
   await page.waitForSelector(".focus-score svg .abcjs-note", { timeout: 60000 });
-  // A first visit's welcome card: Skip.
+  // A first visit's welcome card: close it.
   await new Promise((r) => setTimeout(r, 1500));
   await page.evaluate(() => {
-    const skip = [...document.querySelectorAll("dialog[open] button")].find((b) => (b.textContent ?? "").trim() === "Skip");
-    (skip as HTMLButtonElement | undefined)?.click();
+    document.querySelector<HTMLButtonElement>(".tour-welcome .tour-close")?.click();
   });
   await new Promise((r) => setTimeout(r, 500));
   // The Teach pill, then its "Go live" row, clicked as a person would.

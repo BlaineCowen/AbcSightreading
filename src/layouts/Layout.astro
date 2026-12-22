@@ -148,6 +148,8 @@ const feedbackConfigured = !!readFeedbackEmail(
     <!-- Vercel Web Analytics: page views, on every page (they all use this
          layout). Counts nothing locally - it only reports from a Vercel
          deployment - and needs no cookie. -->
+    {/* The queue first, so a step counted before the script arrives is kept (src/lib/track.ts). Never for a student: no `va`, nothing sent. */}
+    {!isStudent && <script is:inline>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>}
     {!isStudent && <Analytics />}
   </head>
   <body class:list={["min-h-screen sr-desk", { "sr-themable": themable }]} data-feedback={feedbackConfigured && !isStudent ? "1" : undefined}>
@@ -170,6 +172,7 @@ const feedbackConfigured = !!readFeedbackEmail(
         <a class="hover:text-sr-action-fg" href="/how-to-use">How to use</a>
         <a class="hover:text-sr-action-fg" href="/uil-sight-reading">UIL sight-reading practice</a>
         <a class="hover:text-sr-action-fg" href="/curriculum">Courses</a>
+        <a class="hover:text-sr-action-fg" href="/worksheets">Free worksheets</a>
         <a class="hover:text-sr-action-fg" href="/pricing">Pricing</a>
         <a class="hover:text-sr-action-fg" href="/tuner">abcTuner</a>
         <a class="hover:text-sr-action-fg" href="/games">Games</a>

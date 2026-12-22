@@ -36,9 +36,11 @@ export default defineConfig({
       noExternal: ["abcjs", "zod"],
     },
     server: {
-      // Allow access from any host (Tailscale, LAN, phones, etc.) during dev.
-      // Vite blocks non-localhost hostnames by default for security.
-      allowedHosts: true,
+      // The server answers this machine only (no --host in package.json): Vite 5
+      // runs code sent by anyone who can reach it (GHSA-p4f5-76q4-ffq7, fixed in
+      // 6.4.6). Phones and other machines come through `tailscale serve`, which
+      // forwards to it, so its names are the only others allowed.
+      allowedHosts: [".ts.net"],
     },
   },
 });

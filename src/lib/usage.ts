@@ -2,6 +2,7 @@ import { apiGet } from "./api-get";
 import { get, writable } from "svelte/store";
 import { signedInUser } from "./auth-client";
 import { noteExercise } from "./practice-tracker";
+import { herePath, trackOnce, trackStep } from "./track";
 import { anonymousUsage, generationAllowance, recordAnonymousGeneration, type Tier } from "./plan";
 
 /**
@@ -52,9 +53,13 @@ export async function mayGenerate(): Promise<boolean> {
  * Counts one exercise, once it is on the page. Two tabs can each pass
  * mayGenerate on the month's last exercise and both get it; the server's
  * conditional increment keeps the count itself from going over.
+ *
+ * `asked` is false for one a page writes by itself as it opens (Piano,
+ * Ensemble): it counts the same, but is not someone's first exercise.
  */
-export async function countGeneration(): Promise<void> {
+export async function countGeneration(asked = true): Promise<void> {
   noteExercise();
+  if (asked) trackOnce("first_exercise", { page: herePath() });
   const user = await signedInUser();
   if (!user) {
     const storage = browserStorage();
@@ -78,6 +83,7 @@ export async function countGeneration(): Promise<void> {
  */
 function refuse(state: UsageState) {
   usage.set(state);
+  trackStep("limit_reached", { tier: state.tier, page: herePath() });
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("sr-limit-reached"));
 }
 

@@ -1,9 +1,7 @@
 import { prisma } from "./db";
-import { serverEnv } from "./env";
-import { isAdmin } from "./admin";
 import { roleIn } from "./practice";
 import {
-  DEV_ONLY_GAMES, checkGameSetup, checkGoal, gameProgress, gameTitle, goalText, isGameId, type GameGoal, type GameId,
+  checkGameSetup, checkGoal, gameProgress, gameTitle, goalText, isGameId, type GameGoal, type GameId,
 } from "../game-assignments";
 
 /**
@@ -13,10 +11,6 @@ import {
  * they finish is a result. Ear games' rounds are marked here from their
  * token (ear-games.ts, `checked`); the others are what the device reports.
  */
-
-/** On the live site the ear games and Note Rain are an owner's only, and so are their assignments. */
-export const gameShown = (game: string, user: { email: string } | null | undefined) =>
-  !DEV_ONLY_GAMES.includes(game as GameId) || serverEnv("VERCEL_ENV") !== "production" || isAdmin(user);
 
 export type GameAssignmentInput = { game: GameId; setup: Record<string, unknown>; goal: GameGoal; title: string; dueAt: Date | null; note: string; classIds: string[] };
 
@@ -66,7 +60,6 @@ export async function myGameAssignments(user: { id: string; email: string }) {
   });
   const className = new Map(enrollments.map((e) => [e.classId, e.class.name]));
   return rows
-    .filter((a) => gameShown(a.game, user))
     .map((a) => {
       const v = view(a);
       return { ...v, className: className.get(a.classId) ?? "", ...gameProgress(v.goal, a.results.map((r) => r.score)) };
@@ -76,7 +69,7 @@ export async function myGameAssignments(user: { id: string; email: string }) {
 /** One assignment for its page: the setup to play, for a student of the class or its teacher. */
 export async function openGameAssignment(user: { id: string; email: string }, id: string) {
   const a = await prisma.gameAssignment.findUnique({ where: { id } });
-  if (!a || !gameShown(a.game, user)) return null;
+  if (!a) return null;
   const role = await roleIn(user.id, a.classId);
   if (!role) return null;
   const v = view(a);

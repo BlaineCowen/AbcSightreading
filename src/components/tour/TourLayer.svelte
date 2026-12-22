@@ -1,23 +1,27 @@
 <script lang="ts">
   /**
    * The first visit and the walkthrough (src/lib/tour.ts), on the three
-   * practice pages. A welcome card the first time (Quick start, Show me
-   * around, Skip), then, when asked for, a bubble at a time pointing at one
-   * control, the rest of the page dimmed. Started again by `sr-start-tour`
+   * practice pages. A welcome card the first time, in the corner beside the
+   * exercise the page opened with (it never covers or blocks the music), then,
+   * when asked for, a bubble at a time pointing at one control, the rest of
+   * the page dimmed. Started again by `sr-start-tour`
    * (the "?" button, the navbar) or `?tour=1`.
    */
   import { onDestroy, onMount, tick } from "svelte";
   import { fade, fly } from "svelte/transition";
-  import { modal } from "../../lib/modal";
+  import { trackStep } from "../../lib/track";
+  import { revealScore } from "../../lib/reveal-score";
   import X from "lucide-svelte/icons/x";
   import {
     FIRST_STEP_HREF,
     TOUR_STEPS,
     arrival,
+    browserStore,
     markTourSeen,
     markWelcomed,
     shouldWelcome,
     tourPageFor,
+    whenOpened,
     type TourPage,
     type TourStep,
   } from "../../lib/tour";
@@ -38,17 +42,16 @@
   let reduceMotion = false;
   let frame = 0;
 
-  const storage = () => {
-    try {
-      return window.localStorage;
-    } catch {
-      return null;
-    }
-  };
+  const storage = browserStore;
+  /** The page opened with an exercise on it, so the card talks about that. */
+  let ready = false;
 
   $: running = index >= 0 && index < steps.length;
   $: step = running ? steps[index] : null;
-  $: if (typeof document !== "undefined") document.documentElement.classList.toggle("sr-tour-open", running || welcoming);
+  $: if (typeof document !== "undefined") {
+    document.documentElement.classList.toggle("sr-tour-open", running);
+    document.documentElement.classList.toggle("sr-welcome-open", welcoming);
+  }
 
   /** On screen and drawn: not missing, not display:none, not inside a closed menu. */
   function anchorOf(s: TourStep): HTMLElement | null {
@@ -125,7 +128,35 @@
   const next = () => (index + 1 < steps.length ? show(index + 1) : finish());
   const back = () => index > 0 && show(index - 1);
 
+  /** What they chose on the card, once. */
+  const chose = (choice: "read" | "step1" | "tour" | "used" | "close") => trackStep("welcome", { page: page ?? "", choice });
+
+  /** Read the exercise that is there: the card goes, and the score comes into view if it is not. */
+  function readIt() {
+    chose("read");
+    skipWelcome();
+    revealScore(document.getElementById("paper"));
+  }
+
+  function showAround() {
+    chose("tour");
+    void start();
+  }
+
+  function closeCard() {
+    chose("close");
+    skipWelcome();
+  }
+
+  /** They went straight to Play or New exercise: the card has done its job, and it must not sit on the music. */
+  function onUse(e: MouseEvent) {
+    if (!welcoming || !(e.target as Element | null)?.closest?.('.playback-bar, [data-tour="new"]')) return;
+    chose("used");
+    skipWelcome();
+  }
+
   function quickStart() {
+    chose("step1");
     markWelcomed(storage());
     welcoming = false;
     window.location.href = FIRST_STEP_HREF;
@@ -150,8 +181,9 @@
 
   function onKey(e: KeyboardEvent) {
     if (welcoming && e.key === "Escape") {
-      e.preventDefault();
-      skipWelcome();
+      // A settings box open over the page takes this Esc; the card is not in its way.
+      if (document.documentElement.classList.contains("sr-pop-open")) return;
+      closeCard();
       return;
     }
     if (!running) return;
@@ -181,13 +213,18 @@
     window.addEventListener("resize", follow);
     window.addEventListener("scrollend", follow, { capture: true });
     window.addEventListener("keydown", onKey, true);
+    window.addEventListener("click", onUse, true);
     if (!page) return;
     // The page draws its controls after this mounts; wait for them.
     const { search, hash } = arrival();
     const asked = new URLSearchParams(search).get("tour") === "1";
     if (asked) setTimeout(() => void start(true), 600);
     else if (shouldWelcome({ page, search, hash, student, store: storage() })) {
-      setTimeout(() => (welcoming = !steppedAside), 700);
+      void whenOpened(8000).then(async (withExercise) => {
+        ready = withExercise || page === "piano";
+        await new Promise((r) => setTimeout(r, 700));
+        welcoming = !steppedAside && !running;
+      });
     }
   });
   onDestroy(() => {
@@ -198,7 +235,8 @@
     window.removeEventListener("resize", follow);
     window.removeEventListener("scrollend", follow, { capture: true } as EventListenerOptions);
     window.removeEventListener("keydown", onKey, true);
-    document.documentElement.classList.remove("sr-tour-open");
+    window.removeEventListener("click", onUse, true);
+    document.documentElement.classList.remove("sr-tour-open", "sr-welcome-open");
     cancelAnimationFrame(frame);
   });
 
@@ -224,31 +262,32 @@
 </script>
 
 {#if welcoming}
-  <!-- Esc is onKey's (skipWelcome); a tap on the dim part does nothing, as before. -->
-  <dialog class="sr-modal tour-scrim" use:modal={{ onClose: skipWelcome, lightDismiss: false }} aria-labelledby="tour-welcome-title" transition:fade={{ duration: reduceMotion ? 0 : 160 }}>
-  <div class="tour-welcome sr-panel" transition:fly={{ y: reduceMotion ? 0 : 12, duration: reduceMotion ? 0 : 200 }}>
-    <button class="tour-close" aria-label="Close" on:click={skipWelcome}><X size={18} /></button>
-    {#if page === "piano"}
-      <h2 id="tour-welcome-title" class="tour-h">Welcome to piano sight reading</h2>
-      <p class="tour-p">An exercise is ready below. Want a quick look at where everything is? It takes half a minute.</p>
-      <div class="tour-actions">
-        <!-- svelte-ignore a11y-autofocus -->
-        <button class="sr-btn" autofocus on:click={() => void start()}>Show me around</button>
-        <button class="sr-btn-quiet tour-skip" on:click={skipWelcome}>Skip</button>
-      </div>
+  <!-- Beside the page, not over it: no focus taken, everything under it still works. Esc is onKey's. -->
+  <section class="tour-welcome sr-panel no-print" aria-labelledby="tour-welcome-title" transition:fly={{ y: reduceMotion ? 0 : 12, duration: reduceMotion ? 0 : 200 }}>
+    <button class="tour-close" aria-label="Close" on:click={closeCard}><X size={18} /></button>
+    {#if ready}
+      <h2 id="tour-welcome-title" class="tour-h">Your first exercise is ready</h2>
+      <p class="tour-p">
+        {#if page === "choral"}
+          Press Play to hear every part. Choose your voicing under Voices, and a UIL level under Preset.
+        {:else if page === "piano"}
+          Press Play to hear it. Choose your level in the pills above, and New exercise writes another.
+        {:else}
+          Press Play to hear it. Change the key, notes or rhythms in the pills above, and New exercise writes another.
+        {/if}
+      </p>
     {:else}
       <h2 id="tour-welcome-title" class="tour-h">New here?</h2>
-      <p class="tour-p">Start with step 1 of abcStepByStep: a short rhythm to clap or speak, no singing yet. Each step adds one new thing.</p>
-      <div class="tour-actions">
-        <!-- svelte-ignore a11y-autofocus -->
-        <button class="sr-btn" autofocus on:click={quickStart}>Quick start</button>
-        <button class="sr-tok" on:click={() => void start()}>Show me around</button>
-        <button class="sr-btn-quiet tour-skip" on:click={skipWelcome}>Skip</button>
-      </div>
-      <p class="tour-hint">You can take the tour any time with the <span class="tour-q" aria-hidden="true">?</span> button.</p>
+      <p class="tour-p">New exercise writes one from the settings on the page. Change any of them first, or just press it.</p>
     {/if}
-  </div>
-  </dialog>
+    <div class="tour-actions">
+      {#if ready}<button class="sr-btn" on:click={readIt}>Read it</button>{/if}
+      <button class={ready ? "sr-tok" : "sr-btn"} on:click={showAround}>Show me around</button>
+    </div>
+    {#if page === "unison"}
+      <p class="tour-hint">New to reading music? <button class="tour-link" on:click={quickStart}>Start at step 1</button>, a short rhythm to clap.</p>
+    {/if}
+  </section>
 {/if}
 
 {#if running && step}
@@ -328,12 +367,12 @@
     right: 16px;
     width: auto !important;
   }
+  /* Bottom corner, clear of the playback bar, where Tools and Feedback sit (they step aside: globals.css). */
   .tour-welcome {
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    width: min(28rem, calc(100vw - 2rem));
-    padding: 1.6rem 1.5rem 1.3rem;
+    z-index: 45;
+    right: 1rem;
+    bottom: calc(var(--sr-bar-h, 4rem) + 1rem + env(safe-area-inset-bottom, 0px));
+    width: min(22rem, calc(100vw - 2rem));
   }
   .tour-close {
     position: absolute;
@@ -354,7 +393,6 @@
     line-height: 1.25;
     margin: 0 2rem 0.35rem 0;
   }
-  .tour-welcome .tour-h { font-size: 1.5rem; }
   .tour-p {
     font-size: 0.95rem;
     line-height: 1.5;
@@ -378,15 +416,11 @@
     font-size: 0.8rem;
     color: var(--sr-faint);
   }
-  .tour-q {
-    display: inline-grid;
-    place-items: center;
-    width: 1.3em;
-    height: 1.3em;
-    border-radius: 999px;
-    border: 1.5px solid currentColor;
+  .tour-link {
     font-weight: 800;
-    font-size: 0.85em;
+    color: var(--sr-action-fg);
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
   .tour-nav {
     display: flex;

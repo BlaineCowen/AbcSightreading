@@ -67,7 +67,7 @@
   import { keySignatures as KEY_TABLE } from "../resources/key-signatures";
   import { noteArray as NOTE_ARRAY } from "../resources/noteArray";
   import TourHelpButton from "./tour/TourHelpButton.svelte";
-  import { arrival, isQuickStart } from "../lib/tour";
+  import { announceOpened, arrival, browserStore, isQuickStart, markOpened, opensWithExercise } from "../lib/tour";
   import ReaderPill from "./ReaderPill.svelte";
   import { loadReaderId, readerById, readerForTmeaPart, readerForTrack, saveReaderId, stepOnReader, type Reader } from "../lib/readers";
   import ToolsWheel from "./tools/ToolsWheel.svelte";
@@ -3592,7 +3592,21 @@
     playAlongOpen = true;
   }
 
-  async function generateExercise() {
+  /**
+   * The exercise a first visit opens with (tour.ts opensWithExercise): written
+   * from the settings on the page, not counted, and quiet if it cannot be.
+   */
+  async function writeOpener() {
+    if ((await signedInUser()) || !markOpened("unison", browserStore())) return announceOpened(false);
+    // New exercise pressed already: theirs is on its way.
+    if (isLoading || currentTune) return announceOpened(true);
+    await generateExercise(true);
+    if (!currentTune) error = null;
+    announceOpened(!!currentTune);
+  }
+
+  /** `opener`: the page's own, as it opens. */
+  async function generateExercise(opener = false) {
     // Client-side validation (scale degrees are irrelevant in rhythm-only mode)
     // Skips that no selected rhythm can land are no skips: the line steps.
     // Each mode in the key pool is checked with its own degrees.
@@ -3629,7 +3643,7 @@
     // The monthly allowance (src/lib/usage.ts); GenerationLimit says what to
     // do when it is used up. A drill cannot go on without new exercises.
     // Counted only once the exercise is on the page (countGeneration, below).
-    if (!(await mayGenerate())) {
+    if (!opener && !(await mayGenerate())) {
       if (drillRunning) await stopDrill();
       return;
     }
@@ -3728,9 +3742,12 @@
         exerciseHash = "";
         updateUrlFromState();
         await renderTune();
-        void countGeneration();
-        setExercise(pointsMeta(originalTuneString));
-        revealScore(document.getElementById("paper"));
+        if (!opener) {
+          void countGeneration();
+          setExercise(pointsMeta(originalTuneString));
+        }
+        // Nobody pressed anything for the opener: a page moves by itself only on a phone, where the score is off the screen.
+        if (!opener || window.innerWidth <= 640) revealScore(document.getElementById("paper"));
       } else {
         throw new Error(result.error || "Failed to generate music");
       }
@@ -4710,6 +4727,8 @@
     if (presetId) void openLinkedPreset("unison", presetId, (p) => applySavedPreset(p));
     const remembered = presetId ? null : activePresetToRestore("unison");
     if (remembered && !linkedStep && !linkedTrack && !linkedLevel && !assignmentId && !linked) restoreActivePreset(remembered);
+    if (opensWithExercise({ page: "unison", ...arrival(), store: browserStore() })) void writeOpener();
+    else announceOpened(false);
     presetMemoryReady = true;
     window.addEventListener("hashchange", onHashChange);
   });

@@ -178,6 +178,14 @@ There is no linter configured (no eslint or prettier script). Then the area's
 own gate (The gates, above): `check:rhythm`, `sweep`, `check:nyssma`,
 `scripts/check-ladder.ts`, and the other `scripts/check-*.ts`.
 
+The dev server answers on this Mac only (`--host 127.0.0.1`): Vite 5 lets
+anyone who can reach it over the network run code here (GHSA-p4f5-76q4-ffq7).
+**Never start it with a bare `--host`**; other devices use Tailscale's
+https://mini.tailab7812.ts.net:8446, which forwards to 4321.
+`astro check` and `bun run build` delete a running dev server's dependency
+cache: pages then fail with "Failed to fetch dynamically imported module".
+Restart the server after them, before any browser check.
+
 To see it work: `bun run dev` serves http://localhost:4321 (if that port is
 already taken, often by Blaine's own server, start another with
 `bun run dev --port 4399` and pass `APP=http://localhost:4399` to the

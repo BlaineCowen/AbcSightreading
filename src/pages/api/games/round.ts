@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { currentUser, json, readJson } from "../../../lib/server/api";
-import { dealRound, earGamesShown, gamesEarn, isGame } from "../../../lib/server/ear-games";
+import { dealRound, gamesEarn, isGame } from "../../../lib/server/ear-games";
 import { assignedSetup } from "../../../lib/server/game-assignments";
 
 /**
@@ -11,7 +11,6 @@ import { assignedSetup } from "../../../lib/server/game-assignments";
 export const POST: APIRoute = async ({ request }) => {
   const user = await currentUser(request);
   if (!user) return json({ error: "Sign in first." }, 401);
-  if (!earGamesShown(user)) return json({ error: "No such game." }, 404);
   const b = ((await readJson(request)) ?? {}) as Record<string, unknown>;
   if (!isGame(b.game)) return json({ error: "No such game." }, 400);
   // On an assignment the round is dealt from its stored setup, whatever the browser sent.

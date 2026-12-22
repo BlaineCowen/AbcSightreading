@@ -262,7 +262,8 @@
     return [...items, item];
   }
 
-  async function generate() {
+  /** `opening`: the page writing its own as it opens, not someone pressing New exercise. */
+  async function generate(opening: unknown = false) {
     if (isGenerating) return;
     if (!(await mayGenerate())) return;
     isGenerating = true;
@@ -279,7 +280,7 @@
       history.replaceState(null, "", `${location.pathname}?${settingsQuery(levelId, settings)}`);
       await tick();
       await render();
-      void countGeneration();
+      void countGeneration(opening !== true);
       setExercise({
         ...exerciseTraits(withBarsPerLine(ex, 4)),
         contest: false,
@@ -535,7 +536,7 @@
     if (setbarEl) seen.observe(setbarEl);
     ({ levelId, settings } = settingsFromQuery(location.search));
     startPractice({ page: "piano", assignmentId: null, isBusy: () => isPlaying });
-    void generate();
+    void generate(true);
     return () => {
       document.removeEventListener("pointerdown", away, true);
       document.removeEventListener("keydown", esc);
