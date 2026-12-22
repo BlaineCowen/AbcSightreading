@@ -38,6 +38,20 @@ export function drawFromPool<T>(pool: readonly T[], random: () => number = Math.
 }
 
 /**
+ * One from the pool by weight (`weights[item]`, missing is `fallback`). A pool
+ * of one draws nothing; all weights 0 draws evenly.
+ */
+export function drawWeighted(pool: readonly string[], weights: Readonly<Record<string, number>>, fallback = 1, random: () => number = Math.random): string {
+  if (pool.length <= 1) return drawFromPool(pool, random);
+  const w = pool.map((p) => Math.max(0, weights[p] ?? fallback));
+  const total = w.reduce((a, b) => a + b, 0);
+  if (!(total > 0)) return drawFromPool(pool, random);
+  let r = random() * total;
+  for (let i = 0; i < pool.length; i++) if ((r -= w[i]) < 0) return pool[i];
+  return pool[pool.length - 1];
+}
+
+/**
  * A meter pool holds one kind, simple or compound, because the rhythm
  * selection follows the kind. A link or saved pool that mixes them keeps the
  * first meter's kind.

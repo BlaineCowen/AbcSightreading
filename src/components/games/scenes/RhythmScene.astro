@@ -1,0 +1,154 @@
+---
+/**
+ * Tap the rhythm card scene: two LilyPond-engraved bars on a one-line
+ * percussion staff with a calm playback cursor gliding across as each real
+ * note lights blue in turn.
+ */
+import rhythmBarsRaw from "../../../assets/svgs/scenes/rhythm-bars.svg?raw";
+
+const innerSvg = (raw: string) =>
+  raw.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
+
+const musicMarkup = innerSvg(rhythmBarsRaw);
+---
+
+<svg
+  class="scene rh-scene"
+  viewBox="0 0 340 104"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+  aria-hidden="true"
+>
+  <!-- Soft moving cursor band + vertical playback cursor (behind the notation) -->
+  <g class="cursor">
+    <rect x="-8" y="16" width="16" height="72" rx="8" class="cursor-band" />
+    <line x1="0" y1="19" x2="0" y2="85" class="cursor-line" />
+  </g>
+
+  <!-- Real LilyPond-engraved two-bar percussion rhythm (scale 10.2 px/staff-space) -->
+  <g class="lp-music" transform="translate(13.5, 27.5) scale(10.2)" set:html={musicMarkup} />
+</svg>
+
+<style>
+  .scene {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .cursor-band {
+    fill: color-mix(in srgb, var(--sr-action) 16%, var(--sr-paper));
+  }
+  .cursor-line {
+    stroke: var(--sr-action);
+    stroke-width: 3;
+    stroke-opacity: 0.55;
+    stroke-linecap: round;
+  }
+
+  .lp-music {
+    color: var(--sr-bar);
+    fill: var(--sr-bar);
+  }
+  .rh-scene :global(.lp-staff) {
+    color: color-mix(in srgb, var(--sr-bar) 46%, var(--sr-paper));
+  }
+  .rh-scene :global(.lp-bar) {
+    color: color-mix(in srgb, var(--sr-bar) 68%, var(--sr-paper));
+    fill: color-mix(in srgb, var(--sr-bar) 68%, var(--sr-paper));
+  }
+  .rh-scene :global(.lp-clef),
+  .rh-scene :global(.lp-meter),
+  .rh-scene :global(.lp-rest) {
+    color: var(--sr-bar);
+    fill: var(--sr-bar);
+  }
+
+  /* Calm 6.8s sweep timed to each LilyPond notehead's exact x-centre */
+  .cursor { animation: rh-cursor 6.8s linear infinite; }
+  .rh-scene :global(.lp-n1) { animation: rh-n1 6.8s linear infinite; }
+  .rh-scene :global(.lp-n2),
+  .rh-scene :global(.lp-b1) { animation: rh-n2 6.8s linear infinite; }
+  .rh-scene :global(.lp-n3) { animation: rh-n3 6.8s linear infinite; }
+  .rh-scene :global(.lp-n4) { animation: rh-n4 6.8s linear infinite; }
+  .rh-scene :global(.lp-n5),
+  .rh-scene :global(.lp-b2) { animation: rh-n5 6.8s linear infinite; }
+  .rh-scene :global(.lp-n6) { animation: rh-n6 6.8s linear infinite; }
+  .rh-scene :global(.lp-n7) { animation: rh-n7 6.8s linear infinite; }
+  .rh-scene :global(.lp-n8) { animation: rh-n8 6.8s linear infinite; }
+
+  @keyframes rh-cursor {
+    0% { transform: translateX(78px); opacity: 0; }
+    4% { transform: translateX(84px); opacity: 1; }
+    86% { transform: translateX(304px); opacity: 1; }
+    93% { transform: translateX(310px); opacity: 0; }
+    100% { transform: translateX(78px); opacity: 0; }
+  }
+  @keyframes rh-n1 {
+    0%, 5.5% { color: var(--sr-bar); fill: var(--sr-bar); }
+    6.5%, 91% { color: var(--sr-action); fill: var(--sr-action); }
+    96%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+  @keyframes rh-n2 {
+    0%, 15.7% { color: var(--sr-bar); fill: var(--sr-bar); }
+    16.7%, 91% { color: var(--sr-action); fill: var(--sr-action); }
+    96%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+  @keyframes rh-n3 {
+    0%, 23.2% { color: var(--sr-bar); fill: var(--sr-bar); }
+    24.2%, 91% { color: var(--sr-action); fill: var(--sr-action); }
+    96%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+  @keyframes rh-n4 {
+    0%, 30.8% { color: var(--sr-bar); fill: var(--sr-bar); }
+    31.8%, 91% { color: var(--sr-action); fill: var(--sr-action); }
+    96%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+  @keyframes rh-n5 {
+    0%, 53.3% { color: var(--sr-bar); fill: var(--sr-bar); }
+    54.3%, 91% { color: var(--sr-action); fill: var(--sr-action); }
+    96%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+  @keyframes rh-n6 {
+    0%, 60.9% { color: var(--sr-bar); fill: var(--sr-bar); }
+    61.9%, 91% { color: var(--sr-action); fill: var(--sr-action); }
+    96%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+  @keyframes rh-n7 {
+    0%, 68.4% { color: var(--sr-bar); fill: var(--sr-bar); }
+    69.4%, 91% { color: var(--sr-action); fill: var(--sr-action); }
+    96%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+  @keyframes rh-n8 {
+    0%, 78.6% { color: var(--sr-bar); fill: var(--sr-bar); }
+    79.6%, 91% { color: var(--sr-action); fill: var(--sr-action); }
+    96%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cursor,
+    .rh-scene :global(.lp-n1),
+    .rh-scene :global(.lp-n2),
+    .rh-scene :global(.lp-n3),
+    .rh-scene :global(.lp-n4),
+    .rh-scene :global(.lp-n5),
+    .rh-scene :global(.lp-n6),
+    .rh-scene :global(.lp-n7),
+    .rh-scene :global(.lp-n8),
+    .rh-scene :global(.lp-b1),
+    .rh-scene :global(.lp-b2) {
+      animation: none;
+    }
+    .cursor {
+      transform: translateX(158.6px);
+      opacity: 1;
+    }
+    .rh-scene :global(.lp-n1),
+    .rh-scene :global(.lp-n2),
+    .rh-scene :global(.lp-n3),
+    .rh-scene :global(.lp-n4),
+    .rh-scene :global(.lp-b1) {
+      color: var(--sr-action);
+      fill: var(--sr-action);
+    }
+  }
+</style>

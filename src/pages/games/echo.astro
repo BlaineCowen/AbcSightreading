@@ -1,0 +1,20 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import EchoGame from "../../components/games/EchoGame.svelte";
+import { currentUser } from "../../lib/server/api";
+import { earGamesShown } from "../../lib/server/ear-games";
+
+// New games start as the ear games did: on the dev site for everyone; on the live site an owner only (ear-games.ts).
+if (!earGamesShown(await currentUser(Astro.request).catch(() => null))) return Astro.redirect("/games");
+---
+
+<Layout
+  title="Rhythm Echo: Hear a Bar, Tap It Back | abcSightReading"
+  description="A bar of rhythm on the woodblock, then tap it back in the next bar while the click goes on. One miss ends the run."
+  themable
+>
+  <div class="max-w-4xl mx-auto pb-16 flex flex-col gap-4 items-center">
+    <h1 class="font-display text-3xl sm:text-4xl font-bold text-sr-ink">Rhythm Echo</h1>
+    <EchoGame client:only="svelte" />
+  </div>
+</Layout>

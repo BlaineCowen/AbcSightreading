@@ -270,6 +270,17 @@
   /** A share of the room shown as the poster's address: "abc-sightreading.com/live/482KTZ". */
   $: shortUrl = joinHost.replace(/^www\./, "");
 
+  /**
+   * The panel goes to the page's body before it opens. From the Teach menu
+   * this component sits inside the menu, and choosing "Go live" hides the
+   * menu (display: none): a modal dialog in there still made the whole page
+   * inert, but drew nothing, so the page froze with the QR and code nowhere
+   * to be seen (11 December 2026). Svelte 4 removes the node wherever it is.
+   */
+  function toBody(node: HTMLElement) {
+    document.body.appendChild(node);
+  }
+
   // The panel carries the code and QR the room needs to see: no welcome card over it.
   $: if (panelOpen) tourStepAside();
 </script>
@@ -317,7 +328,7 @@
 {/if}
 
 {#if panelOpen}
-  <dialog class="sr-modal live-scrim flex items-center justify-center p-3 sm:p-6 no-print" use:modal={{ onClose: () => (panelOpen = false) }} aria-label="Live practice">
+  <dialog class="sr-modal live-scrim flex items-center justify-center p-3 sm:p-6 no-print" use:toBody use:modal={{ onClose: () => (panelOpen = false) }} aria-label="Live practice">
     <div class="live-card bg-sr-raise text-sr-ink border border-sr-hairline rounded-[28px] shadow-2xl w-full max-w-3xl max-h-full overflow-y-auto p-5 sm:p-8">
       <div class="flex items-start justify-between gap-3">
         <div>

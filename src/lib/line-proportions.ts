@@ -107,10 +107,12 @@ export interface ProportionsInput {
  *   choose their own moves.
  * - A rest's course `restBias`, then a step's new figure (at least Normal),
  *   then the reader's Less or More on top.
+ * - Beat flow (`beatFlow`) on every sung line, whatever the source.
  */
 export function unisonProportions(p: ProportionsInput): {
   rhythmBias?: Record<string, number>;
   intervalWeights?: number[];
+  beatFlow?: boolean;
 } {
   const natural = !p.rhythmOnly && (p.source === "free" || p.source === "ladder" || p.source === "course");
   const base = p.source === "tmea" ? p.tmeaRhythmBias ?? {} : natural ? NATURAL_RHYTHM_BIAS : {};
@@ -143,6 +145,10 @@ export function unisonProportions(p: ProportionsInput): {
   return {
     rhythmBias: Object.keys(bias).length ? bias : undefined,
     intervalWeights: moves ? [...NATURAL_INTERVAL_WEIGHTS] : undefined,
+    // Every sung line weighs its figures by the beats before them (a beat note
+    // after a sixteenth, an eighth rest after an easy beat, busy beats one at a
+    // time: rhythm-generation.ts flowWeight). Not a rhythm-only drill.
+    beatFlow: p.rhythmOnly ? undefined : true,
   };
 }
 
@@ -173,6 +179,7 @@ export function cleanProportionParams(params: Record<string, any>): void {
     const w = Array.isArray(params.intervalWeights) ? params.intervalWeights.slice(0, 16).map((v: unknown) => num(v, 0, 20)) : [];
     params.intervalWeights = w.length && w.every((v: number | undefined) => v !== undefined) && w.some((v: number) => v > 0) ? w : undefined;
   }
+  if (params.beatFlow !== undefined && params.beatFlow !== true) params.beatFlow = undefined;
   for (const [k, lo, hi] of [["restBias", 0.001, 20], ["tieBias", 0.001, 50], ["centerPull", 0, 10]] as const) {
     if (params[k] !== undefined) params[k] = num(params[k], lo, hi);
   }

@@ -51,7 +51,7 @@ import {
   skipsWantedFor,
   SKIP_DRAWS,
 } from "./unison-phrasing";
-import { degreesConnected, NO_LANDING_MESSAGE } from "./skip-settings";
+import { degreesConnected, NO_LANDING_MESSAGE, NO_NOTES_MESSAGE } from "./skip-settings";
 import { SettingsError } from "./settings-error";
 import {
   drawDynamics,
@@ -472,7 +472,7 @@ function generateChordProgression(
    * carries one of these makes that degree a legal note - altered - even when
    * its natural form is not selected. See `usable`.
    */
-  chromatic: { sharps: Set<number>; flats: Set<number> } = {
+  chromatic: { sharps: Set<number>; flats: Set<number>; max?: number } = {
     sharps: new Set(),
     flats: new Set(),
   },
@@ -543,7 +543,8 @@ function generateChordProgression(
    * which also steers the chord choice, since a chord whose only singable note
    * is the altered one (V/V over 1, 3 and 5) is then unreachable.
    */
-  const chromaticCap = () => Math.max(2, Math.round(randNoteLengths.length / 8));
+  const chromaticCap = () =>
+    chromatic.max !== undefined ? chromatic.max : Math.max(2, Math.round(randNoteLengths.length / 8));
   const chromaticSoFar = () =>
     chordProgression.filter((c, k) => isChromaticIn(c?.chord, bassNoteArray[k])).length;
   /**
@@ -777,7 +778,7 @@ function generateChordProgression(
   // );
 
   if (bassRangeNoteList.length === 0) {
-    throw new Error(
+    throw new SettingsError(
       "No valid notes found in range for the selected scale degrees"
     );
   }
@@ -798,7 +799,7 @@ function generateChordProgression(
       ).map((n) => n.pitchValue)
     );
     if (live.size === 0) {
-      throw new Error(
+      throw new SettingsError(
         "With these skips the line would get stuck on a note it cannot leave in this range. Add a skip, select the notes in between, or widen the range."
       );
     }
@@ -816,7 +817,7 @@ function generateChordProgression(
   // );
 
   if (tonicNotes.length === 0) {
-    throw new Error(
+    throw new SettingsError(
       "No tonic notes found in the selected range and scale degrees. Please adjust the settings."
     );
   }
@@ -2328,9 +2329,23 @@ function createConcatString(
         while (lengthLeft > 0) {
           segments++;
           const roomInMeasure = params.timeSig.tsPerMeasure - tsCount;
-          const segment = compound
+          let segment = compound
             ? writableCompoundLength(Math.min(lengthLeft, roomInMeasure))
             : Math.min(lengthLeft, roomInMeasure);
+          // 4/4 shows the middle of the bar: a note that starts off the beat
+          // and runs past beat 3 is tied there (Gould, Behind Bars). Ti ta ti
+          // from beat 2 reads 8 8~8 8, beamed per beat, not 8 4 8 (Blaine,
+          // 10 December 2026). One that starts on a beat (q h q) stays whole.
+          const half = params.timeSig.tsPerMeasure / 2;
+          if (
+            !compound &&
+            params.timeSig.tsPerMeasure === 4 * beatUnits &&
+            tsCount % beatUnits !== 0 &&
+            tsCount < half &&
+            tsCount + segment > half
+          ) {
+            segment = half - tsCount;
+          }
           const isFinalSegment = segment === lengthLeft;
 
           if (isAttack && syllable) measureString += `"_${syllable}"`;
@@ -2342,7 +2357,9 @@ function createConcatString(
             // Rests are not tied; a split rest is just two rests.
             measureString += `z${segment} `;
           } else {
-            measureString += `${processedNoteName}${segment}`;
+            // A tie inside the bar: the accidental already stands, so it is not printed twice.
+            const inBarTie = !isAttack && tsCount !== 0;
+            measureString += `${inBarTie ? processedNoteName.replace(/^[_^=]+/, "") : processedNoteName}${segment}`;
             if (!isFinalSegment) measureString += "-";
           }
 
@@ -2708,6 +2725,7 @@ const BORROWED_MINOR_TONIC: Chord = {
 export function createNewSr(params: any) {
   // The proportions arrive straight from /api/generate: finite and bounded, or dropped.
   if (params && typeof params === "object") cleanProportionParams(params);
+  if (params && typeof params === "object") params = drawAltered(params);
   const wantSharps = new Set<number>(
     Array.from(params?.selectedSharpDegrees ?? []).map((d: any) => (Number(d) - 1) % 12)
   );
@@ -2731,12 +2749,14 @@ export function createNewSr(params: any) {
     const keyObject = keySignatures[score.key ?? "C"];
     const seen = { sharp: new Set<number>(), flat: new Set<number>() };
     let unresolved = 0;
+    let altered = 0;
     for (const part of Object.values(score.partsObject.parts)) {
       const notes = part.chordNoteObject.filter((n) => !n.rhythm?.rest);
       notes.forEach((n, k) => {
         const kind = alterationOfName(n, keyObject);
         if (!kind) return;
         seen[kind].add(n.degree);
+        if (notes[k - 1]?.pitchValue !== n.pitchValue) altered++;
         let j = k + 1;
         while (notes[j] && notes[j].pitchValue === n.pitchValue) j++;
         if (notes[j] && notes[j].pitchValue - n.pitchValue !== (kind === "sharp" ? 1 : -1)) {
@@ -2747,7 +2767,9 @@ export function createNewSr(params: any) {
     return (
       [...wantSharps].filter((d) => !seen.sharp.has(d)).length +
       [...wantFlats].filter((d) => !seen.flat.has(d)).length +
-      unresolved
+      unresolved +
+      // More than `alteredMax` (alteredDraw) is short the other way.
+      (typeof params.alteredMax === "number" ? Math.max(0, altered - params.alteredMax) : 0)
     );
   };
   let best: any = null;
@@ -2767,6 +2789,31 @@ export function createNewSr(params: any) {
   }
   if (best) return best;
   throw lastError;
+}
+
+/**
+ * `alteredDraw: { chance, max }`: the selected altered notes are allowed, not
+ * drilled. Each exercise carries one of them (drawn) with probability
+ * `chance`, at most `max` times, and none otherwise. TMEA Level IV: the chart
+ * allows fi and si, and none of the twelve past Area melodies (2014-2024) has
+ * an accidental (Blaine, 10 December 2026).
+ */
+function drawAltered(params: any, random: () => number = Math.random): any {
+  const d = params.alteredDraw;
+  if (!d || typeof d !== "object") return params;
+  const chance = Number.isFinite(d.chance) ? Math.min(1, Math.max(0, d.chance)) : 1;
+  const max = Number.isFinite(d.max) ? Math.max(1, Math.round(d.max)) : 1;
+  const sharps = Array.from(params.selectedSharpDegrees ?? []).map((v) => ({ kind: "sharp" as const, v }));
+  const flats = Array.from(params.selectedFlatDegrees ?? []).map((v) => ({ kind: "flat" as const, v }));
+  const all = [...sharps, ...flats];
+  const out = { ...params, alteredDraw: undefined, selectedSharpDegrees: [], selectedFlatDegrees: [] };
+  if (!all.length || random() >= chance) return out;
+  const pick = all[Math.floor(random() * all.length)];
+  return {
+    ...out,
+    alteredMax: max,
+    [pick.kind === "sharp" ? "selectedSharpDegrees" : "selectedFlatDegrees"]: [pick.v],
+  };
 }
 
 /** Rhythms tried for a line over a chord progression before the older walk writes it. */
@@ -2879,6 +2926,8 @@ function createNewSrOnce(params: any) {
     // failed 28 generations in 40, because di had nowhere to go but up to re.
     for (const d of sharpScaleDegrees) (params.scaleDegrees as Set<number>).add((d + 1) % 7);
     for (const d of flatScaleDegrees) (params.scaleDegrees as Set<number>).add((d + 6) % 7);
+    // Nothing selected at all: no range can help, so it does not say "range".
+    if ((params.scaleDegrees as Set<number>).size === 0) throw new SettingsError(NO_NOTES_MESSAGE);
 
 
     // Flat 3 has no chord in the shared list, so it could never be written.
@@ -3002,9 +3051,11 @@ function createNewSrOnce(params: any) {
       maxSkip !== askedSkips &&
       !degreesConnected([...(params.scaleDegrees as Set<number>)].map((d) => d + 1), maxSkip)
     ) {
-      throw new Error(NO_LANDING_MESSAGE);
+      throw new SettingsError(NO_LANDING_MESSAGE);
     }
-    const shortCaps = shortCapsFrom(params);
+    // Sung lines step through sixteenths: a 3rd at most onto or off one.
+    const shortCaps: ShortCaps =
+      params.beatFlow === true ? { ...shortCapsFrom(params), aroundSixteenth: 2 } : shortCapsFrom(params);
     var level = params.level;
     var timeSig = params.timeSig;
     var bpm = params.bpm;
@@ -3120,8 +3171,11 @@ function createNewSrOnce(params: any) {
           // tieBias: with ties on, a note that would run over the barline (and
           // be written tied) is that many times likelier; left to chance it
           // came once in seven TMEA exercises.
-          typeof params.restBias === "number" || params.rhythmBias || typeof params.tieBias === "number"
+          typeof params.restBias === "number" || params.rhythmBias || typeof params.tieBias === "number" || params.beatFlow === true
             ? {
+                // beatFlow: each figure weighed by the beats before it, as sung
+                // lines move (rhythm-generation.ts flowWeight, 10 December 2026).
+                ...(params.beatFlow === true ? { beatFlow: true } : {}),
                 // rhythmBias wins: the page works the course's restBias, a
                 // step's new figure and the reader's own choice into it
                 // (line-proportions.ts); restBias alone is the worksheets' and
@@ -3227,7 +3281,11 @@ function createNewSrOnce(params: any) {
         shortCaps,
         rhythm,
         params.accidentalsFollowStep,
-        { sharps: sharpScaleDegrees, flats: flatScaleDegrees },
+        {
+          sharps: sharpScaleDegrees,
+          flats: flatScaleDegrees,
+          ...(typeof params.alteredMax === "number" ? { max: params.alteredMax } : {}),
+        },
         params.restHoldsLine === true,
         params.endOnDo === true,
         typeof params.centerPull === "number" ? params.centerPull : 0,

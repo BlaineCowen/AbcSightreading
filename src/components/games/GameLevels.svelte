@@ -33,6 +33,7 @@
   let lastLevel = Math.max(0, selected);
   $: if (selected >= 0) lastLevel = selected;
   $: custom = selected < 0;
+  $: hasSymbols = levels.some((l) => l.icons?.length || l.meters?.length);
 
   const id = `gl-${game}`;
   let tabs: HTMLButtonElement[] = [];
@@ -50,18 +51,20 @@
 </script>
 
 <div class="gl" data-game-levels={game}>
-  <div class="switch" role="tablist" aria-label="Levels or your own setup" tabindex="-1" on:keydown={arrows}>
-    <button bind:this={tabs[0]} type="button" role="tab" id="{id}-levels" aria-selected={!custom} tabindex={custom ? -1 : 0} {disabled} on:click={() => pick(false)} data-tab="levels">
-      <ListOrdered size={18} aria-hidden="true" /> Levels
-    </button>
-    <button bind:this={tabs[1]} type="button" role="tab" id="{id}-custom" aria-selected={custom} tabindex={custom ? 0 : -1} {disabled} on:click={() => pick(true)} data-tab="customize">
-      <SlidersHorizontal size={18} aria-hidden="true" /> Customize
-    </button>
+  <div class="gl-head">
+    <div class="switch" role="tablist" aria-label="Levels or your own setup" tabindex="-1" on:keydown={arrows}>
+      <button bind:this={tabs[0]} type="button" role="tab" id="{id}-levels" aria-selected={!custom} tabindex={custom ? -1 : 0} {disabled} on:click={() => pick(false)} data-tab="levels">
+        <ListOrdered size={17} aria-hidden="true" /> Levels
+      </button>
+      <button bind:this={tabs[1]} type="button" role="tab" id="{id}-custom" aria-selected={custom} tabindex={custom ? 0 : -1} {disabled} on:click={() => pick(true)} data-tab="customize">
+        <SlidersHorizontal size={17} aria-hidden="true" /> Customize
+      </button>
+    </div>
   </div>
 
   <div class="panel-wrap">
     <div role="tabpanel" aria-labelledby="{id}-levels" hidden={custom}>
-      <div class="levels">
+      <div class="levels" class:symbols={hasSymbols}>
         {#each levels as l, i}
           <button type="button" class="lvl" class:on={selected === i} aria-pressed={selected === i} {disabled} on:click={() => dispatch("select", i)} data-level={i}>
             <span class="n">{i + 1}</span>
@@ -89,29 +92,219 @@
 </div>
 
 <style>
-  .gl { display: flex; flex-direction: column; gap: 0.75rem; width: 100%; padding: 0.9rem 1.1rem 1rem; border-radius: 22px; background: var(--sr-raise); border: 1px solid var(--sr-hairline); }
-  .switch { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; padding: 0.3rem; border-radius: 999px; background: var(--sr-track); }
-  .switch button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 2.75rem; border-radius: 999px; font-family: var(--sr-font-display); font-size: 1.05rem; font-weight: 800; color: var(--sr-ink-2); }
-  .switch button:hover:not(:disabled) { color: var(--sr-ink); }
-  .switch button[aria-selected="true"] { background: var(--sr-action); color: var(--sr-action-ink); }
-  /* A shape as well as colour (and it survives forced colours): an underline under the label. */
-  .switch button[aria-selected="true"]::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: 6px; border-bottom: 3px solid currentColor; border-radius: 3px; }
-  .switch button:disabled { opacity: 0.55; }
-  .levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 0.5rem; }
-  .lvl { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.75rem; border-radius: 18px; background: var(--sr-paper, var(--sr-bg)); border: 2px solid var(--sr-hairline); text-align: left; color: var(--sr-ink); }
-  .lvl:hover:not(:disabled) { border-color: var(--sr-action); }
-  .lvl.on { border-color: var(--sr-action); background: var(--sr-sky); color: var(--sr-sky-ink); }
-  .lvl:disabled { opacity: 0.6; }
-  .n { flex: none; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 999px; background: var(--sr-track); font-weight: 800; font-size: 0.9rem; }
-  .lvl.on .n { background: var(--sr-action); color: var(--sr-action-ink); }
-  .txt { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
-  .txt b { font-size: 0.92rem; }
-  .txt small { font-size: 0.75rem; color: var(--sr-ink-2); }
-  .lvl.on .txt small { color: inherit; opacity: 0.8; }
-  .sym { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; min-height: 2.1rem; }
+  .gl {
+    display: flex;
+    flex-direction: column;
+    gap: 1.05rem;
+    width: 100%;
+    padding: 1.2rem 1.3rem 1.3rem;
+    border-radius: var(--sr-r-lg);
+    background: var(--sr-panel);
+    border: 1px solid var(--sr-hairline-2);
+    box-shadow: var(--sr-card-shadow);
+  }
+  .gl-head {
+    display: flex;
+    justify-content: center;
+  }
+  .switch {
+    display: inline-grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: 999px;
+    background: var(--sr-track);
+    border: 1px solid var(--sr-hairline-2);
+  }
+  .switch button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.5rem;
+    min-width: 9.25rem;
+    padding: 0.4rem 1.25rem;
+    border-radius: 999px;
+    border: 1.5px solid transparent;
+    background: transparent;
+    font-family: var(--sr-font-display);
+    font-size: 0.98rem;
+    font-weight: 600;
+    color: var(--sr-muted);
+    transition: background 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+  }
+  .switch button:hover:not(:disabled):not([aria-selected="true"]) {
+    color: var(--sr-ink);
+  }
+  .switch button[aria-selected="true"] {
+    background: var(--sr-panel);
+    color: var(--sr-action-fg);
+    border-color: color-mix(in srgb, var(--sr-action) 38%, var(--sr-hairline));
+    box-shadow: var(--sr-thumb-shadow);
+  }
+  .switch button[aria-selected="true"] :global(svg) {
+    color: var(--sr-action);
+  }
+  .switch button:focus-visible {
+    outline: 2px solid var(--sr-action-fg);
+    outline-offset: 2px;
+  }
+  .switch button:disabled {
+    opacity: 0.55;
+  }
+  .levels {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12.75rem, 1fr));
+    gap: 0.6rem;
+  }
+  .levels.symbols {
+    grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+  }
+  .lvl {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-height: 3.75rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: var(--sr-r-md);
+    background: var(--sr-track);
+    border: 2px solid transparent;
+    text-align: left;
+    color: var(--sr-ink);
+    transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+  }
+  .lvl:hover:not(:disabled):not(.on) {
+    background: color-mix(in srgb, var(--sr-tint) 55%, var(--sr-track));
+    border-color: color-mix(in srgb, var(--sr-action) 30%, transparent);
+  }
+  .lvl:focus-visible {
+    outline: 2px solid var(--sr-action-fg);
+    outline-offset: 2px;
+  }
+  .lvl.on {
+    background: var(--sr-sky);
+    border-color: var(--sr-action);
+    color: var(--sr-sky-ink);
+    box-shadow: 0 4px 14px -8px color-mix(in srgb, var(--sr-action) 55%, transparent);
+  }
+  .lvl:disabled {
+    opacity: 0.55;
+  }
+  .n {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 999px;
+    background: var(--sr-panel);
+    color: var(--sr-muted);
+    font-family: var(--sr-font-display);
+    font-weight: 600;
+    font-size: 0.92rem;
+    box-shadow: var(--sr-thumb-shadow);
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .lvl.on .n {
+    background: var(--sr-action);
+    color: var(--sr-action-ink);
+    box-shadow: none;
+  }
+  .txt {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    line-height: 1.22;
+    min-width: 0;
+  }
+  .txt b {
+    font-family: var(--sr-font-display);
+    font-weight: 600;
+    font-size: 0.96rem;
+    color: var(--sr-ink);
+  }
+  .lvl.on .txt b {
+    color: var(--sr-sky-ink);
+  }
+  .txt small {
+    font-size: 0.77rem;
+    font-weight: 600;
+    color: var(--sr-muted);
+  }
+  .lvl.on .txt small {
+    color: var(--sr-sky-ink);
+    opacity: 0.85;
+  }
+  .sym {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.4rem;
+    min-height: 1.9rem;
+  }
   /* The figures at their own size (scripts/render-rhythm-icons.mjs draws every notehead alike). */
-  .fig { width: auto; height: auto; flex: none; }
-  .fig :global(svg) { max-height: 2.4rem; }
-  .tsig { display: inline-flex; flex-direction: column; align-items: center; font-family: var(--sr-font-display); font-weight: 800; font-size: 0.95rem; line-height: 0.9; }
-  .custom { display: flex; flex-direction: column; gap: 0.55rem; }
+  .fig {
+    width: auto;
+    height: auto;
+    flex: none;
+  }
+  .fig :global(svg) {
+    max-height: 1.75rem;
+  }
+  .tsig {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: var(--sr-font-display);
+    font-weight: 600;
+    font-size: 0.9rem;
+    line-height: 0.88;
+  }
+  .custom {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+  @media (max-width: 30rem) {
+    .gl {
+      padding: 0.95rem 0.9rem 1rem;
+      gap: 0.85rem;
+    }
+    .switch {
+      display: grid;
+      width: 100%;
+    }
+    .switch button {
+      min-width: 0;
+      min-height: 2.75rem;
+      padding: 0.45rem 0.75rem;
+    }
+    .levels.symbols {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.45rem;
+    }
+    .levels.symbols .lvl {
+      padding: 0.5rem 0.55rem;
+      gap: 0.45rem;
+    }
+    .levels.symbols .n {
+      width: 1.65rem;
+      height: 1.65rem;
+      font-size: 0.82rem;
+    }
+    .levels.symbols .fig :global(svg) {
+      max-height: 1.45rem;
+    }
+  }
+  @media (pointer: coarse) {
+    .switch button {
+      min-height: 44px;
+    }
+  }
+  @media (forced-colors: active) {
+    .switch button[aria-selected="true"] {
+      border-color: Highlight;
+    }
+  }
 </style>

@@ -27,3 +27,21 @@ count merges sockets and heartbeats (`mergeDevices`). Without
 `PUBLIC_LIVE_PUSH_URL`, or where the socket cannot open, devices poll as
 before. Switching it on (deploy, secret, three variables) and testing it
 (`PUSH=1`): notes/live-practice.md, "Push".
+
+### The panel froze the page from the Teach menu (fixed 11 December 2026)
+
+Since the Teach pill (9 November) "Go live" is a row of the Teach menu, and
+LiveTeacher, panel and all, sits inside that menu. Choosing the row hides the
+menu (`hidden`, display: none), so the panel's modal `<dialog>` opened inside
+a hidden box: the page went inert (showModal) and nothing was drawn, no code,
+no QR. To a director the page froze. The panel now moves itself to `<body>`
+before it opens (`use:toBody`, before `use:modal`). The Ensemble page's own
+Live button was never affected. `scripts/check-live-panel.ts` opens it as a
+director would (Teach, then Go live; on Ensemble the Live button) and checks
+the panel, code and QR show and the page answers after Hide; without the fix
+it fails. It runs against a dev server on a local database with
+`EMAIL=live-teacher@example.test` and `COMP_EMAILS` as `check-live.ts` does
+(Homebrew Postgres works: `LC_ALL=en_US.UTF-8`, a short `-k` socket dir, then
+`prisma migrate deploy` with `DIRECT_URL`). `check-live.ts` still clicks a
+"Live" button, which Choral and Unison no longer have; only `PAGE=ensemble`
+runs as it is.

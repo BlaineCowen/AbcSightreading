@@ -92,39 +92,38 @@
     {:else}
     <GameLevels game="interval" levels={levelCards} selected={setup.level - 1} on:select={(e) => setLevel(e.detail)}>
       <div slot="custom">
-        <div class="row" role="group" aria-label="Intervals">
-          <span>Intervals</span>
-          {#each Object.entries(INTERVAL_NAMES) as [n, label]}
-            <button type="button" class="sr-tok chip" class:sr-on={customSemis.includes(Number(n))} aria-pressed={customSemis.includes(Number(n))} on:click={() => toggle(Number(n))}>{label}</button>
-          {/each}
+        <div class="game-opts" style="--game-label-w: 5.5rem">
+          <div class="game-row" role="group" aria-label="Intervals">
+            <span class="game-row-label">Intervals</span>
+            <div class="game-row-choices">
+              {#each Object.entries(INTERVAL_NAMES) as [n, label]}
+                <button type="button" class="sr-tok" class:sr-on={customSemis.includes(Number(n))} aria-pressed={customSemis.includes(Number(n))} on:click={() => toggle(Number(n))}>{label}</button>
+              {/each}
+            </div>
+          </div>
         </div>
         {#if problem}<p class="text-sm text-sr-danger" role="alert">{problem}</p>{/if}
       </div>
-      <div class="shared">
-        <div class="row" role="group" aria-label="Direction">
-          <span>Notes</span>
-          {#each DIRECTIONS as [d, label]}
-            <button type="button" class="sr-tok chip" class:sr-on={setup.direction === d} aria-pressed={setup.direction === d} on:click={() => (setup = { ...setup, direction: d })}>{label}</button>
-          {/each}
+      <div class="game-opts" style="--game-label-w: 5.5rem">
+        <div class="game-row" role="group" aria-label="Direction">
+          <span class="game-row-label">Notes</span>
+          <div class="game-row-choices">
+            {#each DIRECTIONS as [d, label]}
+              <button type="button" class="sr-tok" class:sr-on={setup.direction === d} aria-pressed={setup.direction === d} on:click={() => (setup = { ...setup, direction: d })}>{label}</button>
+            {/each}
+          </div>
         </div>
-        <div class="row" role="group" aria-label="Key">
-          <span>Key</span>
-          <button type="button" class="sr-tok chip" class:sr-on={setup.sameKey} aria-pressed={setup.sameKey} on:click={() => (setup = { ...setup, sameKey: true })} data-same-key>Same key all round</button>
-          <button type="button" class="sr-tok chip" class:sr-on={!setup.sameKey} aria-pressed={!setup.sameKey} on:click={() => (setup = { ...setup, sameKey: false })}>Any key</button>
+        <div class="game-row" role="group" aria-label="Key">
+          <span class="game-row-label">Key</span>
+          <div class="game-row-choices">
+            <button type="button" class="sr-tok" class:sr-on={setup.sameKey} aria-pressed={setup.sameKey} on:click={() => (setup = { ...setup, sameKey: true })} data-same-key>Same key all round</button>
+            <button type="button" class="sr-tok" class:sr-on={!setup.sameKey} aria-pressed={!setup.sameKey} on:click={() => (setup = { ...setup, sameKey: false })}>Any key</button>
+          </div>
+          <p class="game-row-help">{setup.sameKey ? "The key plays first, and every note of the round is in it." : "Each interval can start anywhere, in any key."}</p>
         </div>
-        <p class="help">{setup.sameKey ? "The key plays first, and every note of the round is in it." : "Each interval can start anywhere, in any key."}</p>
       </div>
     </GameLevels>
     <AssignGame game="interval" {setup} {problem} />
     {/if}
   </div>
 </EarQuiz>
-
-<style>
-  .shared { display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.6rem; border-top: 1px solid var(--sr-hairline); }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
-  .row > span { font-weight: 800; font-size: 0.85rem; color: var(--sr-ink-2); min-width: 5.5rem; }
-  .chip { font-size: 0.8rem; padding: 0.25rem 0.65rem; }
-  .help { font-size: 0.82rem; color: var(--sr-ink-2); margin-top: -0.25rem; padding-left: 5.85rem; }
-  @media (max-width: 36rem) { .help { padding-left: 0; } }
-</style>

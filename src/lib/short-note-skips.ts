@@ -16,6 +16,13 @@ export interface ShortCaps {
   eighth: number;
   /** Largest move onto a sixteenth (or shorter) inside a figure. */
   sixteenth: number;
+  /**
+   * Sung lines (beatFlow): the largest move onto or off any sixteenth, inside
+   * a figure or across its edges. Singers step through sixteenths; the past
+   * TMEA Area melodies move onto them by step and off them by a 3rd at most
+   * but once. Missing is no cap.
+   */
+  aroundSixteenth?: number;
 }
 
 /** No cap: Move 8th Notes on, as the generator had it. */
@@ -44,8 +51,13 @@ export function insideFigure(i: number, rhythms: readonly (FigureNote | undefine
 
 /** The largest move allowed onto note `i`: its cap inside a figure, otherwise none. */
 export function figureCap(i: number, rhythms: readonly (FigureNote | undefined)[], caps: ShortCaps): number {
-  if (!insideFigure(i, rhythms)) return Infinity;
-  return rhythms[i]!.totalValue <= 2 ? caps.sixteenth : caps.eighth;
+  const inside = !insideFigure(i, rhythms) ? Infinity : rhythms[i]!.totalValue <= 2 ? caps.sixteenth : caps.eighth;
+  const around = caps.aroundSixteenth;
+  if (around === undefined || i === 0) return inside;
+  const r = rhythms[i];
+  const prev = rhythms[i - 1] as (FigureNote & { rest?: boolean }) | undefined;
+  const touches = (r && r.totalValue <= 2) || (prev && !prev.rest && prev.totalValue <= 2);
+  return touches ? Math.min(inside, around) : inside;
 }
 
 const isCap = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);

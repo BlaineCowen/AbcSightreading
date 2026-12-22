@@ -1,0 +1,142 @@
+---
+/**
+ * Interval ear training card scene: two LilyPond-engraved notes (E4 and B4) on
+ * a real five-line treble staff connected by a dashed distance arc, with the
+ * interval badge ("5th") lighting up beside them.
+ */
+import intervalsRaw from "../../../assets/svgs/scenes/intervals.svg?raw";
+
+const innerSvg = (raw: string) =>
+  raw.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
+
+const musicMarkup = innerSvg(intervalsRaw);
+---
+
+<svg
+  class="scene iv-scene"
+  viewBox="0 0 340 104"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+  aria-hidden="true"
+>
+  <!-- Real LilyPond five-line treble staff, clef, E4 and B4 (scale 11.2) -->
+  <g class="lp-music" transform="translate(14, 12) scale(11.2)" set:html={musicMarkup} />
+
+  <!-- Distance arc cleanly in the open gap between E4's stem (x=93) and B4's stem (x=153) -->
+  <path d="M101 72 Q122 54 145 53" class="arc" />
+  <polyline points="139,49 146,53 140,58" class="arc-head" />
+
+  <!-- Interval badge on the right -->
+  <rect x="240" y="20" width="84" height="64" rx="18" class="badge-idle" />
+  <text x="282" y="61" class="badge-q" text-anchor="middle">?</text>
+  <rect x="240" y="20" width="84" height="64" rx="18" class="badge-lit" />
+  <text x="282" y="61" class="badge-txt" text-anchor="middle">5th</text>
+</svg>
+
+<style>
+  .scene {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .lp-music {
+    color: var(--sr-bar);
+    fill: var(--sr-bar);
+  }
+  .iv-scene :global(.lp-staff) {
+    color: color-mix(in srgb, var(--sr-bar) 40%, var(--sr-paper));
+  }
+  .iv-scene :global(.lp-bar) {
+    color: color-mix(in srgb, var(--sr-bar) 56%, var(--sr-paper));
+    fill: color-mix(in srgb, var(--sr-bar) 56%, var(--sr-paper));
+  }
+  .iv-scene :global(.lp-clef) {
+    color: color-mix(in srgb, var(--sr-bar) 88%, var(--sr-paper));
+    fill: color-mix(in srgb, var(--sr-bar) 88%, var(--sr-paper));
+  }
+
+  .arc {
+    stroke: var(--sr-action);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-dasharray: 4 4;
+    fill: none;
+    animation: iv-arc 6s ease-in-out -2.2s infinite;
+  }
+  .arc-head {
+    stroke: var(--sr-action);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+    animation: iv-arc 6s ease-in-out -2.2s infinite;
+  }
+  .badge-idle {
+    fill: var(--sr-butter);
+    stroke: color-mix(in srgb, var(--sr-butter-ink) 24%, var(--sr-paper));
+    stroke-width: 1.8;
+  }
+  .badge-q {
+    fill: var(--sr-butter-ink);
+    font-family: var(--sr-font-display);
+    font-size: 28px;
+    font-weight: 700;
+    animation: iv-q 6s ease-in-out -2.2s infinite;
+  }
+  .badge-lit {
+    fill: var(--sr-action);
+    animation: iv-lit 6s ease-in-out -2.2s infinite;
+  }
+  .badge-txt {
+    fill: var(--sr-paper);
+    font-family: var(--sr-font-display);
+    font-size: 28px;
+    font-weight: 700;
+    animation: iv-lit 6s ease-in-out -2.2s infinite;
+  }
+
+  .iv-scene :global(.lp-n1) { animation: iv-n1 6s ease-in-out -2.2s infinite; }
+  .iv-scene :global(.lp-n2) { animation: iv-n2 6s ease-in-out -2.2s infinite; }
+
+  @keyframes iv-n1 {
+    0%, 6% { color: var(--sr-bar); fill: var(--sr-bar); }
+    10%, 86% { color: var(--sr-action); fill: var(--sr-action); }
+    92%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+  @keyframes iv-arc {
+    0%, 20% { opacity: 0; }
+    28%, 86% { opacity: 0.92; }
+    92%, 100% { opacity: 0; }
+  }
+  @keyframes iv-n2 {
+    0%, 26% { color: var(--sr-bar); fill: var(--sr-bar); }
+    30%, 86% { color: var(--sr-action); fill: var(--sr-action); }
+    92%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+  @keyframes iv-q {
+    0%, 44% { opacity: 1; }
+    50%, 88% { opacity: 0; }
+    94%, 100% { opacity: 1; }
+  }
+  @keyframes iv-lit {
+    0%, 45% { opacity: 0; }
+    51%, 86% { opacity: 1; }
+    93%, 100% { opacity: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .iv-scene :global(.lp-n1),
+    .iv-scene :global(.lp-n2),
+    .arc, .arc-head, .badge-q, .badge-lit, .badge-txt {
+      animation: none;
+    }
+    .iv-scene :global(.lp-n1),
+    .iv-scene :global(.lp-n2) {
+      color: var(--sr-action);
+      fill: var(--sr-action);
+    }
+    .arc, .arc-head { opacity: 0.92; }
+    .badge-q { opacity: 0; }
+    .badge-lit, .badge-txt { opacity: 1; }
+  }
+</style>

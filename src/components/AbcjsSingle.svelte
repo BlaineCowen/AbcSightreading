@@ -139,7 +139,7 @@
   import { UNISON_PRESET_STORE, type SavedPreset } from "../lib/preset-storage";
   import { landablePolicy, type SkipDir } from "../lib/skip-policy";
   import {
-    ALL_LAND_ON, DEGREE_NAMES, DIR_ARROWS, LAND_ON_CHOICES, NO_LANDING_MESSAGE, SKIP_CHIPS, addExtraSkip, degreesConnected, withoutShortSkips,
+    ALL_LAND_ON, DEGREE_NAMES, DIR_ARROWS, LAND_ON_CHOICES, NO_LANDING_MESSAGE, NO_NOTES_MESSAGE, SKIP_CHIPS, addExtraSkip, degreesConnected, withoutShortSkips,
     policyFor, readSkipParams, setExactOn, skipSettingsFrom, togglePattern, toggleLandOn, writeSkipParams, PAGE_DEFAULT_LAND_ON,
     type SkipSettings,
     writeOverProgression,
@@ -148,7 +148,7 @@
     readShortSkipParams, eighthsFrom, capsFor, MAX_SKIP_RANGE,
   } from "../lib/short-note-skips";
   import { nyssmaById, nyssmaVoiceLevels, type NyssmaLevel } from "../lib/nyssma-presets";
-  import { TMEA_CENTER_PULL, TMEA_INTERVAL_WEIGHTS, TMEA_LEVELS, TMEA_RHYTHM_BIAS, TMEA_TIE_BIAS, tmeaLevelOf, tmeaMeasures, tmeaPartLevel, tmeaSkips, type TmeaPart } from "../lib/tmea-presets";
+  import { TMEA_CENTER_PULL, TMEA_INTERVAL_WEIGHTS, TMEA_LEVELS, TMEA_RHYTHM_BIAS, TMEA_ALTERED_DRAW, TMEA_SHORT_CAPS, TMEA_TIE_BIAS, drawTmeaMeter, tmeaLevelOf, tmeaMeasures, tmeaPartLevel, tmeaSkips, type TmeaPart } from "../lib/tmea-presets";
   import { courseFocus, ladderFocus, rhythmFrequencyFrom, rhythmFrequencyFromParam, rhythmFrequencyParam, unisonProportions, type RhythmFrequency } from "../lib/line-proportions";
   import { ladder, ladderById, rangeForSpan, rangeForStep, stepHref, stepLabel, STEP_PARAM, type LadderStep } from "../lib/ladder";
   import {
@@ -3452,6 +3452,8 @@
       tieBias: activeTmea ? TMEA_TIE_BIAS : undefined,
       centerPull: activeTmea ? TMEA_CENTER_PULL : undefined,
       ...(activeTmea ? { intervalWeights: TMEA_INTERVAL_WEIGHTS } : {}),
+      // Level IV's fi and si: one exercise in three, once (tmea-presets TMEA_ALTERED_DRAW).
+      ...(activeTmea?.sharpDegrees.length ? { alteredDraw: TMEA_ALTERED_DRAW } : {}),
       endByStep: !!activeTmea,
       // A NYSSMA or TMEA level ends on do, with or without a progression (generateUnison endOnDo).
       endOnDo: !!activeNyssmaId || !!activeTmea,
@@ -3481,7 +3483,8 @@
       allowTiesAcrossBarline,
       progressions,
       // Eighth pairs on one pitch, or no cap: Skips between rules short notes.
-      ...capsFor({ onePitch: eighthPairsOnePitch }),
+      // A TMEA level keeps eighth pairs within a 4th and sixteenths to steps, as the past rounds do.
+      ...(activeTmea ? TMEA_SHORT_CAPS : capsFor({ onePitch: eighthPairsOnePitch })),
       accidentalsFollowStep: accidentalsFollowStep,
       dynamics: rhythmOnly ? [] : dynamicsSet,
       partsObject: {
@@ -3597,6 +3600,15 @@
       ...(majorInPool ? [selectedScaleDegrees] : []),
       ...(minorInPool ? [minorScaleDegrees] : []),
     ];
+    // No note selected in a mode that may be drawn: nothing can be written.
+    const noNotes =
+      (majorInPool && !(selectedScaleDegrees.size + selectedSharpDegrees.size + selectedFlatDegrees.size)) ||
+      (minorInPool && !(minorScaleDegrees.size + minorSharpDegrees.size + minorFlatDegrees.size));
+    if (!rhythmOnly && noNotes) {
+      error = NO_NOTES_MESSAGE;
+      isLoading = false;
+      return;
+    }
     const unconnected = degreeSets.find(
       (d) => !degreesConnected(Array.from(d), landablePolicy(skipPolicy, selectedRhythms))
     );
@@ -3632,7 +3644,8 @@
       // Drawn into locals, and put on the page only once the exercise is: a
       // failed Generate leaves the key, meter and range of the one on screen.
       const drawnKey = drawFromPool([...selectedKeys]);
-      const drawnMeter = drawFromPool([...selectedTimeSignatures]);
+      // A TMEA level draws mostly 4/4, as the past Area rounds are (TMEA_METER_WEIGHTS).
+      const drawnMeter = activeTmea ? drawTmeaMeter([...selectedTimeSignatures]) : drawFromPool([...selectedTimeSignatures]);
       const drawnRange = (rangeSpan && placeSpan(rangeSpan, drawnKey, rangeAnchor, rangeLimit)) || selectedRange;
 
       // Validate rhythms first
@@ -6356,7 +6369,7 @@
           <div class="space-y-5">
             <!-- Scale Degrees: the major selector while a major key is in the pool,
                  the minor one beside it while a minor key is. -->
-            <div class="flex flex-wrap gap-x-10 gap-y-5">
+            <div class="flex flex-wrap gap-x-10 gap-y-5" data-fix="degrees">
             {#if majorInPool}
             <div class="space-y-2">
               <p class="sr-label">Scale Degrees{minorInPool ? " (major)" : ""}</p>

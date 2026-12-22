@@ -1,0 +1,149 @@
+---
+/**
+ * Solfège ear training card scene: a speaker radiating sound waves toward
+ * a reference "do" card and a mystery card that reveals the sung syllable.
+ */
+---
+
+<svg
+  class="scene"
+  viewBox="0 0 340 104"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+  aria-hidden="true"
+>
+  <!-- Speaker badge on the left -->
+  <rect x="20" y="22" width="60" height="60" rx="18" class="spk-bg" />
+  <path
+    d="M36 45 L44 45 L54 36.5 L54 67.5 L44 59 L36 59 Z"
+    class="spk-body"
+  />
+  <!-- Radiating sound waves -->
+  <path d="M62 44 C66.5 48.2 66.5 55.8 62 60" class="spk-inner" />
+  <path d="M90 38 C98 45.5 98 58.5 90 66" class="wave w1" />
+  <path d="M101 31 C112.5 42 112.5 62 101 73" class="wave w2" />
+  <path d="M112 24 C127 38.5 127 65.5 112 80" class="wave w3" />
+
+  <!-- Reference syllable card: do -->
+  <rect x="142" y="22" width="66" height="60" rx="16" class="card-ref" />
+  <text x="175" y="60" class="syl-ref" text-anchor="middle">do</text>
+
+  <!-- Connecting arrow -->
+  <line x1="215" y1="52" x2="233" y2="52" class="arrow" />
+  <polyline points="227,46 234,52 227,58" class="arrow" />
+
+  <!-- Target card: transitions calmly from "?" to lit blue "mi" -->
+  <rect x="242" y="22" width="76" height="60" rx="16" class="card-ask" />
+  <text x="280" y="61" class="syl-q" text-anchor="middle">?</text>
+  <rect x="242" y="22" width="76" height="60" rx="16" class="card-ans" />
+  <text x="280" y="60" class="syl-ans" text-anchor="middle">mi</text>
+</svg>
+
+<style>
+  .scene {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .spk-bg {
+    fill: var(--sr-mint);
+  }
+  .spk-body {
+    fill: var(--sr-mint-ink);
+  }
+  .spk-inner {
+    stroke: var(--sr-mint-ink);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    fill: none;
+  }
+  .wave {
+    stroke: var(--sr-action);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    fill: none;
+  }
+  .card-ref {
+    fill: color-mix(in srgb, var(--sr-bar) 5%, var(--sr-paper));
+    stroke: color-mix(in srgb, var(--sr-bar) 18%, var(--sr-paper));
+    stroke-width: 1.8;
+  }
+  .syl-ref {
+    fill: var(--sr-bar);
+    font-family: var(--sr-font-display);
+    font-size: 26px;
+    font-weight: 700;
+  }
+  .arrow {
+    stroke: color-mix(in srgb, var(--sr-bar) 36%, var(--sr-paper));
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+  }
+  .card-ask {
+    fill: color-mix(in srgb, var(--sr-action) 8%, var(--sr-paper));
+    stroke: color-mix(in srgb, var(--sr-action) 42%, var(--sr-paper));
+    stroke-width: 2;
+    stroke-dasharray: 5 4;
+  }
+  .syl-q {
+    fill: var(--sr-action);
+    font-family: var(--sr-font-display);
+    font-size: 28px;
+    font-weight: 700;
+    animation: sf-q 6s ease-in-out infinite;
+  }
+  .card-ans {
+    fill: var(--sr-action);
+    animation: sf-ans 6s ease-in-out infinite;
+  }
+  .syl-ans {
+    fill: var(--sr-paper);
+    font-family: var(--sr-font-display);
+    font-size: 26px;
+    font-weight: 700;
+    animation: sf-ans 6s ease-in-out infinite;
+  }
+
+  .w1 { animation: sf-w1 6s ease-in-out infinite; }
+  .w2 { animation: sf-w2 6s ease-in-out infinite; }
+  .w3 { animation: sf-w3 6s ease-in-out infinite; }
+
+  @keyframes sf-w1 {
+    0%, 10% { opacity: 0.22; }
+    20%, 42% { opacity: 0.95; }
+    56%, 100% { opacity: 0.25; }
+  }
+  @keyframes sf-w2 {
+    0%, 18% { opacity: 0.15; }
+    28%, 46% { opacity: 0.85; }
+    62%, 100% { opacity: 0.18; }
+  }
+  @keyframes sf-w3 {
+    0%, 26% { opacity: 0.1; }
+    36%, 50% { opacity: 0.65; }
+    68%, 100% { opacity: 0.12; }
+  }
+  @keyframes sf-q {
+    0%, 32% { opacity: 1; }
+    38%, 88% { opacity: 0; }
+    94%, 100% { opacity: 1; }
+  }
+  @keyframes sf-ans {
+    0%, 33% { opacity: 0; }
+    40%, 86% { opacity: 1; }
+    93%, 100% { opacity: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .w1, .w2, .w3, .syl-q, .card-ans, .syl-ans {
+      animation: none;
+    }
+    .w1 { opacity: 0.9; }
+    .w2 { opacity: 0.65; }
+    .w3 { opacity: 0.4; }
+    .syl-q { opacity: 0; }
+    .card-ans, .syl-ans { opacity: 1; }
+  }
+</style>

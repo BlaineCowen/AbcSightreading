@@ -467,6 +467,24 @@ the half-way cadence). Still apart: 3.1 notes a bar to their 3.6, ti 14% of
 notes to their 8%, mi 10% to 16%. The past melodies have no fi or si (the
 2025 chart added them at Level IV).
 
+Inside a beat (10 December 2026, from Blaine: an eighth pair leaping a sixth
+then skipping on read as too hard): in the past melodies two eighths in one
+beat move a step 24 times, a third 6, a fourth 2, never further, and every
+sixteenth steps. Ours let a pair leap anywhere (24 moves of a fifth or more
+in 80 Level IV exercises). `TMEA_SHORT_CAPS` (generateUnison
+`maxEighthSkip: 3`, `maxSixteenthSkip: 1`, the page sends them in place of
+`capsFor` while a TMEA level is on) caps the move inside a short-note figure:
+now none past a fourth. The move from one figure's last eighth onto the next
+figure's first note still follows Max skip (13 of a fifth or more in 80; the
+past melodies have 8 such moves, none past a fourth).
+
+Meters (10 December 2026): ten of the twelve past melodies are 4/4, the two
+3/4 ones are examples, none is 2/4 or 6/8, but the levels drew their meters
+evenly (a quarter of Level III-IV in 6/8). `drawTmeaMeter` (weights
+`TMEA_METER_WEIGHTS`: 4/4 0.7, 3/4 0.2, 2/4 and 6/8 0.05, over the meters
+that are on) draws the page's and the worksheets' TMEA meter: Level III-IV
+70/20/5/5, Level I 93% 4/4. `check-tmea.ts` still walks every meter.
+
 A teacher picks one of four levels (`TMEA_LEVELS`, ids `tmea-voice-1` to
 `-4`, the class check mark `tmea:tmea-voice-2`); the part is the one on
 Reading as (a plain voice: bass clef the Bass, else the Soprano), and the
@@ -499,6 +517,84 @@ exercises across every NYSSMA, TMEA and UIL cell; check:rhythm, check:nyssma,
 check-tmea, the Unison sweep and the regression snapshots unchanged. Share
 links also refused the tenor's `treble-8` clef (`UNISON_CLEFS`), so a TMEA
 Tenor link never opened; it is allowed now.
+
+### Beat flow (10 December 2026)
+
+Blaine: the rhythms "feel so random", awkward for singers (two eighths, a
+dotted eighth and sixteenth, an eighth rest and eighth, then a quarter, all
+in one bar). Each figure was drawn with no look at the beats before it.
+Measured beat by beat (scratch script `beats.py`: each beat a beat note,
+held, a rest, busy, an entry after an eighth rest, or the eighth after a
+dotted quarter) on the twelve past TMEA Area melodies and the top voice of
+the eight reference pieces, against 80 free-settings Unison lines:
+
+| | past and reference | free before | free after |
+|---|---|---|---|
+| a beat note after a dotted eighth and sixteenth | 6 of 6 | 61% | 95% |
+| an eighth rest entry after an easy beat (a beat note or held) | all | 40% | all |
+| busy-beat runs of 3 or more | 1 to 7% | 14% | 2% |
+
+`beatFlow` (generateUnison param, `RhythmOptions.beatFlow`, simple meter
+only) multiplies each candidate figure by `flowWeight` in
+rhythm-generation.ts, read from the notes already placed: anything but a
+beat note after a sixteenth x0.05; an eighth rest entry after a busy beat
+x0.08; a busy beat after an eighth rest entry x0.3, after a dotted quarter's
+eighth x0.5, after two busy beats x0.15, after three x0.03. And the other
+side, so each figure still comes about as often, only in better places: a
+busy figure after an easy beat x1.5, a sixteenth figure x3.2, an eighth rest
+entry x2.5. With the flow alone (`check-proportions.ts FLOW_ONLY=1`, every
+ladder and course step, 200 draws) every figure is within about 10% of its
+rate before (dotted quarter and eighth -11%, eighth quarter eighth +17%) and
+no step's new figure falls 20%.
+
+On for every sung line: `unisonProportions` returns `beatFlow: true` unless
+rhythm-only (a rhythm drill's figures are the lesson), and the TMEA and
+NYSSMA param builders set it. Off by default, so the regression snapshots,
+choral and piano are untouched. Not yet in 6/8 (compound-rhythm.ts has its
+own writer).
+
+**Pitches around sixteenths.** Blaine, the same day: "lots of leaps following
+16th notes". With Max 8th / 16th skip linked to Max skip (the free page's
+default) a quarter of the moves onto, inside or off a sixteenth were a 4th or
+more (free settings, 160 exercises: off a sixteenth 2nd 48%, 3rd 22%, 4th
+12%, 5th 10%, 6th+ 4%). The past TMEA Area melodies approach a sixteenth by
+step and leave it by a 2nd or 3rd (one 5th in six). So sung lines carry
+`ShortCaps.aroundSixteenth: 2` (generateUnison, when `beatFlow`): `figureCap`
+holds any move onto or off a sixteenth, inside a figure or across its edges,
+to a 3rd, and Max 16th skip still caps it tighter. After: no move touching a
+sixteenth beyond a 3rd (about 64% steps, 31% 3rds), every exercise still
+generates, sweep and check-tmea clean. A sixteenth rest does not cap the note
+after it.
+
+### Level IV's fi and si: allowed, not drilled (10 December 2026)
+
+Blaine: Level IV "so difficult, so many accidentals". The chart allows fi
+and si at Level IV, but none of the twelve past Area melodies (2014-2024,
+TMEA's PastAreaSightreading20142024.pdf, checked page by page) has an
+accidental. The generator treated them as a drill (`chromaticCap`, one
+altered note in eight, chords reached for at x8, sung 3 times in 4): 4.2 an
+exercise, never under 2, 14% of notes. Now `TMEA_ALTERED_DRAW` (tmea-presets,
+sent by `tmeaGenerationParams` and the page) is generateUnison's
+`alteredDraw: { chance: 1/3, max: 1 }`: `createNewSr` keeps one of the
+selected altered degrees in a third of exercises and none otherwise, caps it
+at `alteredMax` (`chromatic.max` in the chord walk), and retries an attempt
+with more (the `missingFrom` shortfall). After, 640 exercises over the four
+parts: 0 or 1 an exercise, about a third with one, each resolving. The
+ladder, courses, NYSSMA and free settings send no `alteredDraw` and are
+unchanged.
+
+### Showing the middle of the 4/4 bar (10 December 2026)
+
+Blaine: ti ta ti from beat 2 printed 8 4 8, the quarter hiding beat 3; it
+should read 8 8~8 8. The engraving rule (Gould, Behind Bars): in 4/4 the
+middle of the bar stays visible, so a note that starts off the beat and
+runs past beat 3 is tied there. `createConcatString` splits it at the half
+bar (the same loop that ties across barlines, so the w: line and rhythm
+syllables already skip the tied half), and the tie inside the bar does not
+print its accidental again. Notes that start on a beat stay whole (q h q is
+accepted), and 2/4, 3/4 and 6/8 are untouched. Unison writer only: the
+choral and piano writers do not have it yet. 200 TMEA IV exercises: 0
+off-beat notes cross beat 3.
 
 ### Natural proportions and How often (4 December 2026)
 

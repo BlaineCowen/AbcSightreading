@@ -1,12 +1,13 @@
 /**
- * Do the natural proportions (src/lib/line-proportions.ts) keep what each
+ * Do the natural proportions and the beat flow (src/lib/line-proportions.ts,
+ * rhythm-generation.ts flowWeight) keep what each
  * ladder and course step teaches? For every sung step, each selected figure's
  * count per exercise from the rhythm writer, with and without the
  * proportions the page sends (RUNS draws each). Fails when a step's new figure
  * (not a rest) that came at least once an exercise comes 20% less. Lists,
  * without failing, figures that fall under once in two exercises, and new
  * rests (turned down on purpose: rests are punctuation).
- *   bun run scripts/check-proportions.ts     (RUNS=100; VERBOSE=1 prints every step)
+ *   bun run scripts/check-proportions.ts     (RUNS=100; VERBOSE=1 prints every step; FLOW_ONLY=1 the beat flow alone)
  */
 import { ladder } from "../src/lib/ladder";
 import { TRACKS } from "../src/lib/curriculum/tracks";
@@ -71,13 +72,13 @@ for (const track of TRACKS) {
 }
 
 const quiet = { log: console.log, warn: console.warn, error: console.error };
-function counts(c: Case, bias: Record<string, number> | undefined) {
+function counts(c: Case, bias: Record<string, number> | undefined, beatFlow = false) {
   const tot: Record<string, number> = {};
   for (let i = 0; i < RUNS; i++) {
     Object.assign(console, { log() {}, warn() {}, error() {} });
     let r: any[] = [];
     try {
-      r = generateRandomRhythm(timeSignatureFor(c.meter) as any, c.measures, c.rhythms, [], true, c.ties, bias ? { weightBias: bias } : undefined);
+      r = generateRandomRhythm(timeSignatureFor(c.meter) as any, c.measures, c.rhythms, [], true, c.ties, bias || beatFlow ? { ...(bias ? { weightBias: bias } : {}), ...(beatFlow ? { beatFlow } : {}) } : undefined);
     } catch {
       // A failed draw counts nothing; check-ladder and check-tracks catch failures.
     } finally {
@@ -91,8 +92,10 @@ function counts(c: Case, bias: Record<string, number> | undefined) {
 const noted: string[] = [];
 const failed: string[] = [];
 for (const c of cases) {
-  const b = counts(c, c.before && Object.keys(c.before).length ? c.before : undefined);
-  const a = counts(c, c.after);
+  // FLOW_ONLY=1: before is the same proportions without the beat flow, to see the flow alone.
+  const b = process.env.FLOW_ONLY ? counts(c, c.after, false) : counts(c, c.before && Object.keys(c.before).length ? c.before : undefined);
+  // After: what the page sends, the proportions and the beat flow (unisonProportions).
+  const a = counts(c, c.after, true);
   if (process.env.VERBOSE) {
     console.log(`${c.tag.padEnd(30)} ${c.selected.map((n) => `${n}${c.focus.includes(n) ? "*" : ""} ${((b[n] ?? 0) / RUNS).toFixed(1)}->${((a[n] ?? 0) / RUNS).toFixed(1)}`).join("  ")}`);
   }

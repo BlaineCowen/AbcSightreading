@@ -1,0 +1,236 @@
+---
+/**
+ * Two Hands card scene: a "1, 2, Ready, Go" count-in beside two completely
+ * separate LilyPond-engraved rhythm lines (R on top: quarter, two eighths,
+ * quarter rest, quarter; L below: half note, two eighths, quarter), with notes
+ * lighting blue in turn as each hand plays its own rhythm.
+ */
+import twoHandsRaw from "../../../assets/svgs/scenes/two-hands.svg?raw";
+
+const innerSvg = (raw: string) =>
+  raw.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
+
+const musicMarkup = innerSvg(twoHandsRaw);
+---
+
+<svg
+  class="scene th-scene"
+  viewBox="0 0 340 104"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+  aria-hidden="true"
+>
+  <!-- Left count-in box: cycles 1 -> 2 -> Ready -> Go, then stays lit during play -->
+  <rect x="8" y="14" width="66" height="76" rx="15" class="count-box" />
+  <text x="41" y="64" class="count-num c1" text-anchor="middle">1</text>
+  <text x="41" y="64" class="count-num c2" text-anchor="middle">2</text>
+  <text x="41" y="58" class="count-word c-ready" text-anchor="middle">Ready</text>
+  <text x="41" y="60" class="count-go c-go" text-anchor="middle">Go</text>
+
+  <!-- Still count-in for prefers-reduced-motion -->
+  <g class="count-static">
+    <text x="41" y="36" class="static-sub" text-anchor="middle">1 · 2</text>
+    <text x="41" y="55" class="static-mid" text-anchor="middle">Ready</text>
+    <text x="41" y="76" class="static-go" text-anchor="middle">Go</text>
+  </g>
+
+  <!-- Separate Right (top) and Left (bottom) hand badges, centred on each staff line -->
+  <rect x="82" y="27.5" width="22" height="22" rx="7" class="hand-pill pill-r" />
+  <text x="93" y="43" class="hand-label lbl-r" text-anchor="middle">R</text>
+  <rect x="82" y="75.3" width="22" height="22" rx="7" class="hand-pill pill-l" />
+  <text x="93" y="90.8" class="hand-label lbl-l" text-anchor="middle">L</text>
+
+  <!-- Two separate LilyPond-engraved rhythm lines, beat-aligned -->
+  <g class="lp-music" transform="translate(111, 9) scale(8.85)" set:html={musicMarkup} />
+</svg>
+
+<style>
+  .scene {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .count-box {
+    fill: var(--sr-butter);
+    stroke: color-mix(in srgb, var(--sr-butter-ink) 22%, var(--sr-paper));
+    stroke-width: 1.4;
+    animation: th-box 8s linear infinite;
+  }
+  .count-num {
+    fill: var(--sr-butter-ink);
+    font-family: var(--sr-font-display);
+    font-size: 34px;
+    font-weight: 700;
+    opacity: 0;
+  }
+  .count-word {
+    fill: var(--sr-butter-ink);
+    font-family: var(--sr-font-display);
+    font-size: 18px;
+    font-weight: 700;
+    opacity: 0;
+  }
+  .count-go {
+    fill: var(--sr-action);
+    font-family: var(--sr-font-display);
+    font-size: 23px;
+    font-weight: 700;
+    opacity: 0;
+  }
+  .count-static {
+    display: none;
+  }
+  .static-sub {
+    fill: color-mix(in srgb, var(--sr-butter-ink) 62%, var(--sr-butter));
+    font-family: var(--sr-font-display);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .static-mid {
+    fill: var(--sr-butter-ink);
+    font-family: var(--sr-font-display);
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .static-go {
+    fill: var(--sr-action);
+    font-family: var(--sr-font-display);
+    font-size: 19px;
+    font-weight: 700;
+  }
+
+  .hand-pill {
+    fill: color-mix(in srgb, var(--sr-bar) 8%, var(--sr-paper));
+  }
+  .hand-label {
+    fill: var(--sr-bar);
+    font-family: var(--sr-font-display);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .lp-music {
+    color: var(--sr-bar);
+    fill: var(--sr-bar);
+  }
+  .th-scene :global(.lp-staff) {
+    color: color-mix(in srgb, var(--sr-bar) 46%, var(--sr-paper));
+  }
+  .th-scene :global(.lp-bar) {
+    color: color-mix(in srgb, var(--sr-bar) 66%, var(--sr-paper));
+    fill: color-mix(in srgb, var(--sr-bar) 66%, var(--sr-paper));
+  }
+  .th-scene :global(.lp-rest) {
+    color: color-mix(in srgb, var(--sr-bar) 78%, var(--sr-paper));
+    fill: color-mix(in srgb, var(--sr-bar) 78%, var(--sr-paper));
+  }
+
+  /* 8s loop: 0-38% count-in ("1, 2, Ready, Go"), 40-92% play R and L rhythms */
+  .c1 { animation: th-c1 8s linear infinite; }
+  .c2 { animation: th-c2 8s linear infinite; }
+  .c-ready { animation: th-ready 8s linear infinite; }
+  .c-go { animation: th-go 8s linear infinite; }
+
+  /* Beat 1 (40%): R quarter + L half */
+  .th-scene :global(.lp-r1),
+  .th-scene :global(.lp-l1) { animation: th-b1 8s linear infinite; }
+  /* Beat 2 (52%): R first eighth + beam */
+  .th-scene :global(.lp-r2),
+  .th-scene :global(.lp-rb1) { animation: th-b2a 8s linear infinite; }
+  /* Beat 2.5 (58%): R second eighth */
+  .th-scene :global(.lp-r3) { animation: th-b2b 8s linear infinite; }
+  /* Beat 3 (64%): L first eighth + beam (R rests) */
+  .th-scene :global(.lp-l2),
+  .th-scene :global(.lp-lb1) { animation: th-b3a 8s linear infinite; }
+  /* Beat 3.5 (70%): L second eighth */
+  .th-scene :global(.lp-l3) { animation: th-b3b 8s linear infinite; }
+  /* Beat 4 (76%): R quarter + L quarter */
+  .th-scene :global(.lp-r4),
+  .th-scene :global(.lp-l4) { animation: th-b4 8s linear infinite; }
+
+  @keyframes th-box {
+    0%, 29% { fill: var(--sr-butter); stroke: color-mix(in srgb, var(--sr-butter-ink) 22%, var(--sr-paper)); }
+    31%, 92% { fill: color-mix(in srgb, var(--sr-action) 12%, var(--sr-paper)); stroke: color-mix(in srgb, var(--sr-action) 38%, var(--sr-paper)); }
+    96%, 100% { fill: var(--sr-butter); stroke: color-mix(in srgb, var(--sr-butter-ink) 22%, var(--sr-paper)); }
+  }
+  @keyframes th-c1 {
+    0%, 9% { opacity: 1; }
+    10.5%, 100% { opacity: 0; }
+  }
+  @keyframes th-c2 {
+    0%, 9.5% { opacity: 0; }
+    10.5%, 19% { opacity: 1; }
+    20.5%, 100% { opacity: 0; }
+  }
+  @keyframes th-ready {
+    0%, 19.5% { opacity: 0; }
+    20.5%, 29% { opacity: 1; }
+    30.5%, 100% { opacity: 0; }
+  }
+  @keyframes th-go {
+    0%, 29.5% { opacity: 0; }
+    31%, 92% { opacity: 1; }
+    95%, 100% { opacity: 0; }
+  }
+
+  @keyframes th-b1 {
+    0%, 39% { color: var(--sr-bar); fill: var(--sr-bar); }
+    40%, 92% { color: var(--sr-action); fill: var(--sr-action); }
+    96%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+  @keyframes th-b2a {
+    0%, 51% { color: var(--sr-bar); fill: var(--sr-bar); }
+    52%, 92% { color: var(--sr-action); fill: var(--sr-action); }
+    96%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+  @keyframes th-b2b {
+    0%, 57% { color: var(--sr-bar); fill: var(--sr-bar); }
+    58%, 92% { color: var(--sr-action); fill: var(--sr-action); }
+    96%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+  @keyframes th-b3a {
+    0%, 63% { color: var(--sr-bar); fill: var(--sr-bar); }
+    64%, 92% { color: var(--sr-action); fill: var(--sr-action); }
+    96%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+  @keyframes th-b3b {
+    0%, 69% { color: var(--sr-bar); fill: var(--sr-bar); }
+    70%, 92% { color: var(--sr-action); fill: var(--sr-action); }
+    96%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+  @keyframes th-b4 {
+    0%, 75% { color: var(--sr-bar); fill: var(--sr-bar); }
+    76%, 92% { color: var(--sr-action); fill: var(--sr-action); }
+    96%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .count-box, .count-num, .count-word, .count-go,
+    .th-scene :global(.lp-r1),
+    .th-scene :global(.lp-r2),
+    .th-scene :global(.lp-r3),
+    .th-scene :global(.lp-r4),
+    .th-scene :global(.lp-rb1),
+    .th-scene :global(.lp-l1),
+    .th-scene :global(.lp-l2),
+    .th-scene :global(.lp-l3),
+    .th-scene :global(.lp-l4),
+    .th-scene :global(.lp-lb1) {
+      animation: none;
+    }
+    .count-num, .count-word, .count-go {
+      opacity: 0;
+    }
+    .count-static {
+      display: inline;
+    }
+    .th-scene :global(.lp-r1),
+    .th-scene :global(.lp-r2),
+    .th-scene :global(.lp-r3),
+    .th-scene :global(.lp-rb1),
+    .th-scene :global(.lp-l1) {
+      color: var(--sr-action);
+      fill: var(--sr-action);
+    }
+  }
+</style>

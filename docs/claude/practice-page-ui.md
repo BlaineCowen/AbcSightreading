@@ -17,6 +17,15 @@ each way), give Choral's tightest part two steps at the top, 8 bars, let
 eighths leap, one larger skip, ties across the barline. A message that is
 not about a setting (sound that did not load) keeps the plain box.
 
+**No notes selected (21 December 2026).** With every scale degree turned off
+the page still asked the server, which said "No valid notes found in range"
+with a 500 (a health alert that day), and the banner offered to widen the
+range, which could never help. The page now says no notes are selected and
+points at the scale degrees, without a request. The generator's other
+refusals about notes, range and exact skips are `SettingsError`s, a 400, so
+they no longer set off the alerts (`generate-settings.test.ts`). A line the
+walk gave up on ("Could not generate a melody...") is still a 500.
+
 ## First visit (welcome, Quick start, the tour)
 
 Since 9 October 2026 (Blaine: the app was overwhelming for new users;

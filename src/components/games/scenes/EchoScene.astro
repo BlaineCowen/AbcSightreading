@@ -1,0 +1,264 @@
+---
+/**
+ * Rhythm Echo card scene: a "Listen" bar with a speaker icon on the left and
+ * its matching LilyPond-engraved echo bar tapped back beside it on the right.
+ */
+import echoBarRaw from "../../../assets/svgs/scenes/echo-bar.svg?raw";
+
+const innerSvg = (raw: string) =>
+  raw.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
+
+const barMarkup = innerSvg(echoBarRaw);
+
+// Exact notehead centres in scene coords (originX + x_lp * 9.0, y = 44.5 + 3.3333 * 9.0 = 74.5)
+const listenXs = [42.4, 67.5, 86.0, 104.5];
+const echoXs = [222.4, 247.5, 266.0, 284.5];
+---
+
+<svg
+  class="scene ec-scene"
+  viewBox="0 0 340 104"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+  aria-hidden="true"
+>
+  <!-- Left panel: Listen bar -->
+  <rect x="8" y="8" width="144" height="88" rx="14" class="panel-listen" />
+  <rect x="18" y="15" width="70" height="20" rx="10" class="badge-listen" />
+  <!-- Speaker icon -->
+  <path d="M27 22.5 L30.5 22.5 L34.5 19.2 L34.5 30.8 L30.5 27.5 L27 27.5 Z" class="spk" />
+  <path d="M37.2 22.3 C38.8 23.8 38.8 26.2 37.2 27.7" class="wave w1" />
+  <path d="M39.8 20.2 C42.4 22.8 42.4 27.2 39.8 29.8" class="wave w2" />
+  <text x="47" y="29" class="badge-text-listen">Listen</text>
+
+  <!-- Mint halos pulsing behind each Listen notehead as it sounds -->
+  {listenXs.map((cx, i) => (
+    <circle cx={cx} cy="74.5" r="9.5" class={`listen-halo lh${i + 1}`} />
+  ))}
+  <!-- Real LilyPond rhythm bar (Listen) -->
+  <g class="listen-music" transform="translate(18.5, 44.5) scale(9)" set:html={barMarkup} />
+
+  <!-- Center echo handoff arrow -->
+  <g class="handoff">
+    <line x1="158" y1="54" x2="177" y2="54" class="arrow-shaft" />
+    <polyline points="171,48 178,54 171,60" class="arrow-head" />
+  </g>
+
+  <!-- Right panel: Echo bar -->
+  <rect x="188" y="8" width="144" height="88" rx="14" class="panel-echo" />
+  <rect x="198" y="15" width="60" height="20" rx="10" class="badge-echo" />
+  <circle cx="211" cy="25" r="3.4" class="echo-dot" />
+  <text x="219" y="29" class="badge-text-echo">Echo</text>
+
+  <!-- Real LilyPond rhythm bar (Echo, lighting blue note by note) -->
+  <g class="echo-music" transform="translate(198.5, 44.5) scale(9)" set:html={barMarkup} />
+  <!-- Tap pips beneath each echoed notehead -->
+  {echoXs.map((cx, i) => (
+    <circle cx={cx} cy="87.5" r="2.7" class={`tap-pip tp${i + 1}`} />
+  ))}
+</svg>
+
+<style>
+  .scene {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .panel-listen {
+    fill: color-mix(in srgb, var(--sr-mint) 26%, var(--sr-paper));
+    stroke: color-mix(in srgb, var(--sr-mint-ink) 16%, var(--sr-paper));
+    stroke-width: 1.2;
+  }
+  .panel-echo {
+    fill: color-mix(in srgb, var(--sr-action) 6%, var(--sr-paper));
+    stroke: color-mix(in srgb, var(--sr-action) 24%, var(--sr-paper));
+    stroke-width: 1.2;
+  }
+  .badge-listen {
+    fill: var(--sr-mint);
+  }
+  .badge-echo {
+    fill: color-mix(in srgb, var(--sr-action) 16%, var(--sr-paper));
+  }
+  .spk {
+    fill: var(--sr-mint-ink);
+  }
+  .wave {
+    stroke: var(--sr-mint-ink);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    fill: none;
+  }
+  .badge-text-listen {
+    fill: var(--sr-mint-ink);
+    font-family: var(--sr-font-body);
+    font-size: 10.5px;
+    font-weight: 800;
+  }
+  .badge-text-echo {
+    fill: var(--sr-action);
+    font-family: var(--sr-font-body);
+    font-size: 10.5px;
+    font-weight: 800;
+  }
+  .echo-dot {
+    fill: var(--sr-action);
+  }
+  .arrow-shaft,
+  .arrow-head {
+    stroke: color-mix(in srgb, var(--sr-action) 55%, var(--sr-paper));
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+  }
+  .listen-halo {
+    fill: var(--sr-mint);
+    opacity: 0;
+  }
+  .tap-pip {
+    fill: var(--sr-action);
+    opacity: 0;
+  }
+
+  /* Engraved LilyPond music ink */
+  .listen-music {
+    color: var(--sr-bar);
+    fill: var(--sr-bar);
+  }
+  .listen-music :global(.lp-staff) {
+    color: color-mix(in srgb, var(--sr-bar) 42%, var(--sr-paper));
+  }
+  .listen-music :global(.lp-bar) {
+    color: color-mix(in srgb, var(--sr-bar) 62%, var(--sr-paper));
+    fill: color-mix(in srgb, var(--sr-bar) 62%, var(--sr-paper));
+  }
+
+  .echo-music {
+    color: color-mix(in srgb, var(--sr-bar) 28%, var(--sr-paper));
+    fill: color-mix(in srgb, var(--sr-bar) 28%, var(--sr-paper));
+  }
+  .echo-music :global(.lp-staff) {
+    color: color-mix(in srgb, var(--sr-bar) 34%, var(--sr-paper));
+  }
+  .echo-music :global(.lp-bar) {
+    color: color-mix(in srgb, var(--sr-bar) 45%, var(--sr-paper));
+    fill: color-mix(in srgb, var(--sr-bar) 45%, var(--sr-paper));
+  }
+
+  /* Calm 6.4s call-and-response loop */
+  .w1 { animation: ec-w1 6.4s ease-in-out -3.2s infinite; }
+  .w2 { animation: ec-w2 6.4s ease-in-out -3.2s infinite; }
+  .lh1 { animation: ec-h1 6.4s linear -3.2s infinite; }
+  .lh2 { animation: ec-h2 6.4s linear -3.2s infinite; }
+  .lh3 { animation: ec-h3 6.4s linear -3.2s infinite; }
+  .lh4 { animation: ec-h4 6.4s linear -3.2s infinite; }
+  .listen-music :global(.lp-n1) { animation: ec-l1 6.4s linear -3.2s infinite; }
+  .listen-music :global(.lp-n2),
+  .listen-music :global(.lp-b1) { animation: ec-l2 6.4s linear -3.2s infinite; }
+  .listen-music :global(.lp-n3) { animation: ec-l3 6.4s linear -3.2s infinite; }
+  .listen-music :global(.lp-n4) { animation: ec-l4 6.4s linear -3.2s infinite; }
+  .handoff { animation: ec-hand 6.4s ease-in-out -3.2s infinite; }
+  .echo-music :global(.lp-n1) { animation: ec-e1 6.4s linear -3.2s infinite; }
+  .echo-music :global(.lp-n2),
+  .echo-music :global(.lp-b1) { animation: ec-e2 6.4s linear -3.2s infinite; }
+  .echo-music :global(.lp-n3) { animation: ec-e3 6.4s linear -3.2s infinite; }
+  .echo-music :global(.lp-n4) { animation: ec-e4 6.4s linear -3.2s infinite; }
+  .tp1 { animation: ec-p1 6.4s linear -3.2s infinite; }
+  .tp2 { animation: ec-p2 6.4s linear -3.2s infinite; }
+  .tp3 { animation: ec-p3 6.4s linear -3.2s infinite; }
+  .tp4 { animation: ec-p4 6.4s linear -3.2s infinite; }
+
+  @keyframes ec-h1 { 0%, 4% { opacity: 0; } 6%, 16% { opacity: 0.9; } 19%, 100% { opacity: 0; } }
+  @keyframes ec-h2 { 0%, 16% { opacity: 0; } 18%, 25% { opacity: 0.9; } 28%, 100% { opacity: 0; } }
+  @keyframes ec-h3 { 0%, 23% { opacity: 0; } 25%, 32% { opacity: 0.9; } 35%, 100% { opacity: 0; } }
+  @keyframes ec-h4 { 0%, 31% { opacity: 0; } 33%, 43% { opacity: 0.9; } 46%, 100% { opacity: 0; } }
+
+  @keyframes ec-w1 {
+    0%, 42% { opacity: 1; }
+    46%, 94% { opacity: 0.25; }
+    100% { opacity: 1; }
+  }
+  @keyframes ec-w2 {
+    0%, 6%, 20%, 34% { opacity: 0.3; }
+    12%, 26%, 40% { opacity: 1; }
+    46%, 100% { opacity: 0.2; }
+  }
+  @keyframes ec-l1 {
+    0%, 4% { color: var(--sr-bar); fill: var(--sr-bar); }
+    6%, 16% { color: var(--sr-mint-ink); fill: var(--sr-mint-ink); }
+    19%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+  @keyframes ec-l2 {
+    0%, 16% { color: var(--sr-bar); fill: var(--sr-bar); }
+    18%, 25% { color: var(--sr-mint-ink); fill: var(--sr-mint-ink); }
+    28%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+  @keyframes ec-l3 {
+    0%, 23% { color: var(--sr-bar); fill: var(--sr-bar); }
+    25%, 32% { color: var(--sr-mint-ink); fill: var(--sr-mint-ink); }
+    35%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+  @keyframes ec-l4 {
+    0%, 31% { color: var(--sr-bar); fill: var(--sr-bar); }
+    33%, 43% { color: var(--sr-mint-ink); fill: var(--sr-mint-ink); }
+    46%, 100% { color: var(--sr-bar); fill: var(--sr-bar); }
+  }
+  @keyframes ec-hand {
+    0%, 38% { opacity: 0.4; transform: translateX(0); }
+    46% { opacity: 1; transform: translateX(2px); }
+    56%, 100% { opacity: 0.55; transform: translateX(0); }
+  }
+
+  @keyframes ec-e1 {
+    0%, 50% { color: color-mix(in srgb, var(--sr-bar) 28%, var(--sr-paper)); fill: color-mix(in srgb, var(--sr-bar) 28%, var(--sr-paper)); }
+    52%, 92% { color: var(--sr-action); fill: var(--sr-action); }
+    96%, 100% { color: color-mix(in srgb, var(--sr-bar) 28%, var(--sr-paper)); fill: color-mix(in srgb, var(--sr-bar) 28%, var(--sr-paper)); }
+  }
+  @keyframes ec-e2 {
+    0%, 62% { color: color-mix(in srgb, var(--sr-bar) 28%, var(--sr-paper)); fill: color-mix(in srgb, var(--sr-bar) 28%, var(--sr-paper)); }
+    64%, 92% { color: var(--sr-action); fill: var(--sr-action); }
+    96%, 100% { color: color-mix(in srgb, var(--sr-bar) 28%, var(--sr-paper)); fill: color-mix(in srgb, var(--sr-bar) 28%, var(--sr-paper)); }
+  }
+  @keyframes ec-e3 {
+    0%, 69% { color: color-mix(in srgb, var(--sr-bar) 28%, var(--sr-paper)); fill: color-mix(in srgb, var(--sr-bar) 28%, var(--sr-paper)); }
+    71%, 92% { color: var(--sr-action); fill: var(--sr-action); }
+    96%, 100% { color: color-mix(in srgb, var(--sr-bar) 28%, var(--sr-paper)); fill: color-mix(in srgb, var(--sr-bar) 28%, var(--sr-paper)); }
+  }
+  @keyframes ec-e4 {
+    0%, 77% { color: color-mix(in srgb, var(--sr-bar) 28%, var(--sr-paper)); fill: color-mix(in srgb, var(--sr-bar) 28%, var(--sr-paper)); }
+    79%, 92% { color: var(--sr-action); fill: var(--sr-action); }
+    96%, 100% { color: color-mix(in srgb, var(--sr-bar) 28%, var(--sr-paper)); fill: color-mix(in srgb, var(--sr-bar) 28%, var(--sr-paper)); }
+  }
+
+  @keyframes ec-p1 { 0%, 50% { opacity: 0; } 52%, 61% { opacity: 1; } 68%, 100% { opacity: 0; } }
+  @keyframes ec-p2 { 0%, 62% { opacity: 0; } 64%, 71% { opacity: 1; } 77%, 100% { opacity: 0; } }
+  @keyframes ec-p3 { 0%, 69% { opacity: 0; } 71%, 79% { opacity: 1; } 85%, 100% { opacity: 0; } }
+  @keyframes ec-p4 { 0%, 77% { opacity: 0; } 79%, 90% { opacity: 1; } 95%, 100% { opacity: 0; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .w1, .w2, .listen-halo, .handoff, .tap-pip,
+    .listen-music :global(.lp-n1),
+    .listen-music :global(.lp-n2),
+    .listen-music :global(.lp-n3),
+    .listen-music :global(.lp-n4),
+    .listen-music :global(.lp-b1),
+    .echo-music :global(.lp-n1),
+    .echo-music :global(.lp-n2),
+    .echo-music :global(.lp-n3),
+    .echo-music :global(.lp-n4),
+    .echo-music :global(.lp-b1) {
+      animation: none;
+    }
+    .echo-music :global(.lp-n1),
+    .echo-music :global(.lp-n2),
+    .echo-music :global(.lp-n3),
+    .echo-music :global(.lp-b1) {
+      color: var(--sr-action);
+      fill: var(--sr-action);
+    }
+    .tp3 {
+      opacity: 1;
+    }
+  }
+</style>

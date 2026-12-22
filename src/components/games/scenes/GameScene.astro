@@ -1,0 +1,28 @@
+---
+/**
+ * Static animated SVG card preview for each game on /games. Pure SVG + CSS,
+ * rendered directly in HTML so nothing shifts or loads after paint.
+ */
+import RhythmScene from "./RhythmScene.astro";
+import EchoScene from "./EchoScene.astro";
+import TwoHandsScene from "./TwoHandsScene.astro";
+import CatchTheTuneScene from "./CatchTheTuneScene.astro";
+import SolfegeScene from "./SolfegeScene.astro";
+import IntervalsScene from "./IntervalsScene.astro";
+import NoteRainScene from "./NoteRainScene.astro";
+import TempoClimbScene from "./TempoClimbScene.astro";
+
+interface Props {
+  id: string;
+}
+const { id } = Astro.props;
+---
+
+{id === "rhythm" && <RhythmScene />}
+{id === "echo" && <EchoScene />}
+{id === "two-hands" && <TwoHandsScene />}
+{id === "catch-the-tune" && <CatchTheTuneScene />}
+{id === "solfege" && <SolfegeScene />}
+{id === "intervals" && <IntervalsScene />}
+{id === "note-rain" && <NoteRainScene />}
+{id === "tempo-climb" && <TempoClimbScene />}

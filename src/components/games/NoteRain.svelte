@@ -21,6 +21,8 @@
    * key signature), a 30-second storm, and a card named right plays its note
    * on the games' piano (Sound on or off, this device's choice).
    */
+  import CountIn from "./CountIn.svelte";
+  import { COUNT_BEATS, countWord } from "../../lib/games/count-in";
   import { onDestroy, onMount, tick } from "svelte";
   import abcjs from "abcjs";
   import { Heart, Play, RotateCcw, Square, Volume2, VolumeX, Zap } from "lucide-svelte";
@@ -31,6 +33,7 @@
   import { loadGameAssignment, reportGameRound, type OpenGameAssignment } from "../../lib/game-assignment-client";
   import type { GameProgress } from "../../lib/game-assignments";
   import { playNote, preloadNotes } from "../../lib/games/game-audio";
+  import { recordBest } from "../../lib/games/game-best";
   import {
     LETTERS, RAIN_KEYS, RAIN_LEVELS, START_SPEED, STRIKES, TWENTY, WRONG_LOCK_MS, abcOf, accOf, bumpWeight, checkRainSetup, fallMs, keyLabel, letterName, letterOf, lettersOf, maxDrops,
     doubleSecondsOf, RUSH_DOUBLE_SECONDS, RUSH_MS, midiOf, nameOf, noteLabel, pickStep, poolOf, roundMs, roundSpeedAt, spawnMs, type Letter, type RainKey, type RainSetup,
@@ -148,6 +151,10 @@
     }
   }
 
+  /** The count-in before the first note: its words a beat of COUNT_MS apart. */
+  const COUNT_MS = 650;
+  let countFrom = 0;
+  let countIn: string | null = null;
   async function start() {
     if (problem) return;
     roundSetup = setup;
@@ -167,7 +174,9 @@
     // The whole game on screen: the strikes, the sky and the answers.
     hud?.scrollIntoView({ block: "start", behavior: "smooth" });
     skyH = sky?.clientHeight ?? 420;
-    startAt = performance.now();
+    // 1, 2, Ready, Go first (count-in.ts), then the first note falls.
+    countFrom = performance.now();
+    startAt = countFrom + COUNT_BEATS * COUNT_MS;
     lastSpawn = startAt - 1e9;
     speed = topSpeed = START_SPEED[setup.speed];
     cancelAnimationFrame(raf);
@@ -187,6 +196,11 @@
 
   function frame(t: number) {
     now = t;
+    countIn = countWord(t, countFrom, COUNT_MS);
+    if (t < startAt) {
+      raf = requestAnimationFrame(frame);
+      return;
+    }
     const elapsed = t - startAt;
     speed = roundSpeedAt(elapsed, START_SPEED[roundSetup.speed], roundSetup.round);
     topSpeed = Math.max(topSpeed, speed);
@@ -254,6 +268,8 @@
     phase = "done";
     drops = [];
     pops = [];
+    // The card on /games shows the most named in one round (game-best.ts).
+    recordBest("note-rain", named, `${named} ${named === 1 ? "note" : "notes"} named`);
     if (assignment) void reportGameRound(assignment, named).then((p) => p && (assignmentProgress = p));
   }
   function quit() {
@@ -331,49 +347,61 @@
         <StaffPicker clef={setup.clef} chosen={customNotes} on:change={(e) => setCustom(e.detail)} />
         {#if problem}<p class="text-sm text-sr-danger" role="alert">{problem}</p>{/if}
       </div>
-      <div class="shared">
-        <div class="row" role="group" aria-label="Clef">
-          <span>Clef</span>
-          <button type="button" class="sr-tok chip" class:sr-on={setup.clef === "treble"} aria-pressed={setup.clef === "treble"} on:click={() => setClef("treble")}>Treble</button>
-          <button type="button" class="sr-tok chip" class:sr-on={setup.clef === "bass"} aria-pressed={setup.clef === "bass"} on:click={() => setClef("bass")}>Bass</button>
+      <div class="game-opts" style="--game-label-w: 6.75rem">
+        <div class="game-row" role="group" aria-label="Clef">
+          <span class="game-row-label">Clef</span>
+          <div class="game-row-choices">
+            <button type="button" class="sr-tok" class:sr-on={setup.clef === "treble"} aria-pressed={setup.clef === "treble"} on:click={() => setClef("treble")}>Treble</button>
+            <button type="button" class="sr-tok" class:sr-on={setup.clef === "bass"} aria-pressed={setup.clef === "bass"} on:click={() => setClef("bass")}>Bass</button>
+          </div>
         </div>
-        <div class="row" role="group" aria-label="Starting speed">
-          <span>Speed</span>
-          {#each SPEEDS as [v, label]}
-            <button type="button" class="sr-tok chip" class:sr-on={setup.speed === v} aria-pressed={setup.speed === v} on:click={() => (setup = { ...setup, speed: v })} data-speed={v}>{label}</button>
-          {/each}
+        <div class="game-row" role="group" aria-label="Starting speed">
+          <span class="game-row-label">Speed</span>
+          <div class="game-row-choices">
+            {#each SPEEDS as [v, label]}
+              <button type="button" class="sr-tok" class:sr-on={setup.speed === v} aria-pressed={setup.speed === v} on:click={() => (setup = { ...setup, speed: v })} data-speed={v}>{label}</button>
+            {/each}
+          </div>
+          <p class="game-row-help">Every round gets faster as it goes: about twice as fast every {doubleSecondsOf(setup.round)} seconds{setup.round === "sprint" ? `, and every ${RUSH_DOUBLE_SECONDS} in the last ${RUSH_MS / 1000}` : ""}.</p>
         </div>
-        <p class="help">Every round gets faster as it goes: about twice as fast every {doubleSecondsOf(setup.round)} seconds{setup.round === "sprint" ? `, and every ${RUSH_DOUBLE_SECONDS} in the last ${RUSH_MS / 1000}` : ""}.</p>
-        <div class="row" role="group" aria-label="Round">
-          <span>Round</span>
-          {#each ROUNDS as [v, label]}
-            <button type="button" class="sr-tok chip" class:sr-on={setup.round === v} aria-pressed={setup.round === v} on:click={() => (setup = { ...setup, round: v })} data-round={v}>{label}</button>
-          {/each}
+        <div class="game-row" role="group" aria-label="Round">
+          <span class="game-row-label">Round</span>
+          <div class="game-row-choices">
+            {#each ROUNDS as [v, label]}
+              <button type="button" class="sr-tok" class:sr-on={setup.round === v} aria-pressed={setup.round === v} on:click={() => (setup = { ...setup, round: v })} data-round={v}>{label}</button>
+            {/each}
+          </div>
+          <p class="game-row-help">{ROUNDS.find((r) => r[0] === setup.round)?.[2]}</p>
         </div>
-        <p class="help">{ROUNDS.find((r) => r[0] === setup.round)?.[2]}</p>
-        <div class="row" role="group" aria-label="Answer with">
-          <span>Answer with</span>
-          <button type="button" class="sr-tok chip" class:sr-on={setup.names === "letters"} aria-pressed={setup.names === "letters"} on:click={() => (setup = { ...setup, names: "letters" })}>Letters</button>
-          <button type="button" class="sr-tok chip" class:sr-on={setup.names === "solfege"} aria-pressed={setup.names === "solfege"} on:click={() => (setup = { ...setup, names: "solfege" })}>Solfège</button>
+        <div class="game-row" role="group" aria-label="Answer with">
+          <span class="game-row-label">Answer with</span>
+          <div class="game-row-choices">
+            <button type="button" class="sr-tok" class:sr-on={setup.names === "letters"} aria-pressed={setup.names === "letters"} on:click={() => (setup = { ...setup, names: "letters" })}>Letters</button>
+            <button type="button" class="sr-tok" class:sr-on={setup.names === "solfege"} aria-pressed={setup.names === "solfege"} on:click={() => (setup = { ...setup, names: "solfege" })}>Solfège</button>
+          </div>
         </div>
-        <div class="row" role="group" aria-label="Key">
-          <span>Key</span>
-          {#each RAIN_KEYS as k}
-            <button type="button" class="sr-tok chip" class:sr-on={(setup.key ?? "C") === k} aria-pressed={(setup.key ?? "C") === k} on:click={() => setKey(k)} data-key={k}>{keyLabel(k)}</button>
-          {/each}
+        <div class="game-row" role="group" aria-label="Key">
+          <span class="game-row-label">Key</span>
+          <div class="game-row-choices">
+            {#each RAIN_KEYS as k}
+              <button type="button" class="sr-tok" class:sr-on={(setup.key ?? "C") === k} aria-pressed={(setup.key ?? "C") === k} on:click={() => setKey(k)} data-key={k}>{keyLabel(k)}</button>
+            {/each}
+          </div>
+          <p class="game-row-help" data-key-help>{keyHelp}</p>
         </div>
-        <p class="help" data-key-help>{keyHelp}</p>
-        <div class="row" role="group" aria-label="Sound">
-          <span>Sound</span>
-          <button type="button" class="sr-tok chip" class:sr-on={sound} aria-pressed={sound} on:click={() => (sound = true)} data-sound="on"><Volume2 size={14} /> Play each note named</button>
-          <button type="button" class="sr-tok chip" class:sr-on={!sound} aria-pressed={!sound} on:click={() => (sound = false)} data-sound="off"><VolumeX size={14} /> Off</button>
+        <div class="game-row" role="group" aria-label="Sound">
+          <span class="game-row-label">Sound</span>
+          <div class="game-row-choices">
+            <button type="button" class="sr-tok" class:sr-on={sound} aria-pressed={sound} on:click={() => (sound = true)} data-sound="on"><Volume2 size={14} aria-hidden="true" /> Play each note named</button>
+            <button type="button" class="sr-tok" class:sr-on={!sound} aria-pressed={!sound} on:click={() => (sound = false)} data-sound="off"><VolumeX size={14} aria-hidden="true" /> Off</button>
+          </div>
         </div>
       </div>
     </GameLevels>
     <AssignGame game="note-rain" {setup} {problem} />
     {/if}
     {#if phase === "setup"}
-      <button class="sr-btn start" on:click={start} disabled={!!problem} data-rain-start><Play size={18} /> Start</button>
+      <button class="sr-btn game-start" on:click={start} disabled={!!problem} data-rain-start><Play size={18} aria-hidden="true" /> Start</button>
       <p class="text-xs text-sr-muted text-center">Name the lowest note before it lands. Three strikes. The number keys 1 to {lettersOf(setup).length} answer, in the buttons' order.</p>
     {/if}
   {:else}
@@ -389,6 +417,7 @@
       <button class="sr-btn-quiet stop" on:click={quit}><Square size={14} /> Stop</button>
     </div>
     <div class="sky" bind:this={sky}>
+      {#if countIn}<div class="sky-count"><CountIn word={countIn} /></div>{/if}
       {#each drops as d (d.id)}
         <div class="card" class:target={d.id === targetId} class:wrong={d.wrong} style="left: {d.x * 100}%; transform: translateY({fallY(d.p)}px) scale(var(--lift, 1))" data-drop={d.step}>
           {#if d.wrong}<span class="tag">Try again</span>{:else if d.id === targetId}<span class="tag">Next</span>{/if}
@@ -415,15 +444,8 @@
 </div>
 
 <style>
-  .rain { width: 100%; max-width: 46rem; display: flex; flex-direction: column; gap: 0.9rem; }
+  .rain { width: 100%; max-width: 46rem; display: flex; flex-direction: column; gap: 1rem; }
   .artbox { position: absolute; left: -9999px; top: 0; width: 120px; }
-  .shared { display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.6rem; border-top: 1px solid var(--sr-hairline); }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
-  .row > span { font-weight: 800; font-size: 0.85rem; color: var(--sr-ink-2); min-width: 6.5rem; }
-  .chip { font-size: 0.8rem; padding: 0.25rem 0.65rem; display: inline-flex; align-items: center; gap: 0.3rem; }
-  .help { font-size: 0.82rem; color: var(--sr-ink-2); margin-top: -0.25rem; padding-left: 6.85rem; }
-  @media (max-width: 36rem) { .help { padding-left: 0; } .row > span { min-width: 100%; } }
-  .start { align-self: center; font-size: 1.15rem; padding: 0.8rem 2.2rem; display: inline-flex; gap: 0.5rem; align-items: center; }
   /* The play screen (20 November 2026, design by Gemini 4 Neon; every colour a token, the score paper white). */
   .hud { scroll-margin-top: 4.5rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 3.25rem; padding: 0.45rem 0.75rem; border-radius: 22px; background: var(--sr-panel); border: 1px solid var(--sr-hairline); box-shadow: var(--sr-card-shadow); font-weight: 800; color: var(--sr-ink); }
   .strikes { display: inline-flex; gap: 4px; padding: 0.3rem 0.55rem; border-radius: 999px; background: color-mix(in srgb, var(--sr-danger-bg) 55%, var(--sr-panel)); }
@@ -444,6 +466,7 @@
     .stop { font-size: 0.8rem; padding: 0.32rem 0.6rem; }
   }
   /* A tinted sky so the white cards stand out (Blaine, 18 November 2026: "the white notes on the white background don't look good"); faint staves for texture, no scenery. */
+  .sky-count { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none; }
   .sky { position: relative; height: clamp(270px, calc(100svh - 13.5rem), 460px); border-radius: var(--sr-r-lg); overflow: hidden; border: 1.5px solid color-mix(in srgb, var(--sr-sky-ink) 18%, var(--sr-hairline)); box-shadow: inset 0 2px 12px color-mix(in srgb, var(--sr-sky-ink) 9%, transparent), var(--sr-card-shadow);
     background: linear-gradient(180deg, color-mix(in srgb, var(--sr-sky) 50%, var(--sr-panel)) 0%, var(--sr-sky) 56%, color-mix(in srgb, var(--sr-sky) 80%, var(--sr-mat)) 84%, color-mix(in srgb, var(--sr-danger-bg) 52%, var(--sr-sky)) 100%); }
   .sky::before { content: ""; position: absolute; inset: 0; pointer-events: none; --st: color-mix(in srgb, var(--sr-sky-ink) 8%, transparent);

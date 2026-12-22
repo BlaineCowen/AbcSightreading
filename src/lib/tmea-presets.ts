@@ -26,8 +26,8 @@
  * tie notes across the barline, as the chart allows ("tied note values").
  * Tied notes were off until then (Blaine, October: never seen in an audition).
  */
+import { drawWeighted } from "./unison-pools";
 import { ALL_LAND_ON, policyFor, type SkipSettings } from "./skip-settings";
-import { capsFor } from "./short-note-skips";
 import { meterKindOf, timeSignatureFor } from "./meter";
 import { selectableCompoundRhythms, selectableRhythms } from "./selectable-rhythms";
 
@@ -62,6 +62,14 @@ export interface TmeaLevel {
 }
 
 /**
+ * Level IV's fi and si are allowed, not drilled: one exercise in three
+ * carries one of them, once (generateUnison `alteredDraw`). None of the twelve
+ * past Area melodies has an accidental; uncapped, the generator's drill
+ * setting wrote about four an exercise (Blaine, 10 December 2026).
+ */
+export const TMEA_ALTERED_DRAW = { chance: 1 / 3, max: 1 } as const;
+
+/**
  * Rhythm figures turned up or down by name (rhythm-generation weightBias).
  * The eighth rest and eighth came as often as a plain eighth pair, about four
  * an exercise; the dotted figures are what the rounds test.
@@ -87,6 +95,29 @@ export const TMEA_RHYTHM_BIAS: Record<string, number> = {
  * a third 27%, a fourth 15%, a fifth 6%, a sixth 4%, and never further.
  */
 export const TMEA_INTERVAL_WEIGHTS = [0.3, 1, 0.8, 0.5, 0.25, 0.15, 0.02, 0.02];
+
+/**
+ * How often each meter is drawn. The chart allows 2/4, 3/4 and 4/4, and 6/8
+ * from Level III, but ten of the twelve past Area melodies are in 4/4, the two
+ * 3/4 ones are examples, and none is in 2/4 or 6/8. Drawn evenly until 10
+ * December 2026, a quarter of Level III-IV exercises were 6/8 (Blaine: "I
+ * haven't seen one"). Now about 70% 4/4, 20% 3/4, 5% each 2/4 and 6/8, among
+ * the meters the level (or the teacher) has on.
+ */
+export const TMEA_METER_WEIGHTS: Readonly<Record<string, number>> = { "4/4": 0.7, "3/4": 0.2, "2/4": 0.05, "6/8": 0.05 };
+
+/** A TMEA exercise's meter, weighted toward the past rounds. */
+export const drawTmeaMeter = (pool: readonly string[], random: () => number = Math.random) =>
+  drawWeighted(pool, TMEA_METER_WEIGHTS, 0.05, random);
+
+/**
+ * The largest move inside a short-note figure (generateUnison maxEighthSkip,
+ * maxSixteenthSkip; diatonic, 1 a step). In the past Area melodies two eighths
+ * in one beat move a step 28 times, a third 8, a fourth 4, never further, and
+ * every sixteenth steps. Before this (10 December 2026) a pair could leap a
+ * sixth or a seventh, which reads as hard as anything in the round.
+ */
+export const TMEA_SHORT_CAPS = { maxEighthSkip: 3, maxSixteenthSkip: 1 } as const;
 
 /** With ties on (Level III on), how much likelier a note that runs over the barline is (generateUnison tieBias). */
 export const TMEA_TIE_BIAS = 2;
@@ -253,8 +284,11 @@ export function tmeaGenerationParams(l: TmeaLevel, opts: { key: string; meter: s
     restHoldsLine: true,
     // Every exercise ends on do, as every one in TMEA's examples does (Blaine, 8 October 2026).
     endOnDo: true,
-    ...capsFor({ onePitch: false }),
+    ...TMEA_SHORT_CAPS,
+    // A sung line's beat flow, as the page sends it (line-proportions.ts).
+    beatFlow: true,
     accidentalsFollowStep: true,
+    ...(l.sharpDegrees.length ? { alteredDraw: TMEA_ALTERED_DRAW } : {}),
     dynamics: [],
     partsObject: { numofParts: 1, parts: { Unison: { order: 0, smallName: "U" } } },
   };

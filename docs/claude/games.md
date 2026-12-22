@@ -638,3 +638,90 @@ ending on do or anywhere, and the length; a set no tune fits says so
   an option to hear it after the round would help.
 - A round's lag and each beat's share right are not shown on the big screen.
 - Sound on the students' devices (they are silent, as in Live practice).
+
+## The games page shows the games, and Rhythm Echo (12 December 2026)
+
+Blaine pointed at another practice site's minigames page ("I like the mini
+games and layout"; then "let's do all that" for the ideas taken from it). In
+its spirit, not its names or look:
+
+- **Cards that show the game** (`src/pages/games/index.astro`): each card
+  opens with a few bars of what the game plays (`GamePreview.svelte`, abcjs
+  on white paper, the first notes blue as if just played right), then the
+  title and **one line** of what to do. The preview's box has a fixed height
+  and Astro's island is made to fill it, so drawing after load moves nothing
+  (layout shift measured 0 at 1280 and 390 wide). abcjs sets its own height
+  on the box it draws into; GamePreview clears it and fits a viewBox to what
+  was drawn, so the music is centred and scales to a phone.
+- **A best on each card** (`GameBestLine.svelte`, `src/lib/games/game-best.ts`):
+  kept in this browser only, never sent (points have their own rules). Note
+  Rain keeps the most notes named in a round, Catch the tune the most tunes
+  in a row caught with no wrong note (solo only), Rhythm Echo the most bars.
+  Tap the rhythm has none yet (its file had uncommitted work when this went
+  in); the ear quizzes are out of 10, so a best would say little.
+- **Rhythm Echo** (`/games/echo`, `EchoGame.svelte`, rules `echo.ts`, tests
+  `echo.test.ts`): the game plays a bar on the woodblock (`bookHits`) over a
+  soft click, and the player taps it back in the next bar while the click
+  goes on; the bar's music shows only once it is echoed (blue, the missed
+  notes red). One miss (a note with no tap within the window, or a tap where
+  there was no note) ends the run; every 4 bars echoed it is 4 bpm faster.
+  The window is a quarter of a beat, 90 to 170 ms. The bars are the rhythm
+  steps' (rhythm-levels.ts, Customize the same picker as Tap the rhythm),
+  asked of /api/generate 8 at a time and topped up, so a run is not a request
+  a bar. A bar of count-in first; tapping along with it measures this
+  device's lag (`countInLag`), else the Grade tap calibration, else none.
+  Owner-only on production with the ear games (`earGamesShown`), not in the
+  sitemap. End to end: `scripts/check-echo.ts` (any dev server: it answers
+  /api/generate itself with bars of quarters, taps 3 echoes on the beat,
+  then stops tapping: 3 bars, a best kept).
+- **Tempo Climb** (`/games/tempo-climb`, `TempoClimb.svelte`, rules
+  `tempo-climb.ts`, tests `tempo-climb.test.ts`): a line of eight quarter
+  notes and a click; each note must be named (letters, or movable-do
+  solfège) before its beat is over, at most one note ahead. Every right name
+  is 2 bpm faster (top 220); a wrong name or a beat gone by ends the run.
+  Each beat is booked as the one before starts, at the tempo of that moment,
+  so the climb is note by note. The notes, levels, clefs, keys and Customize
+  are Note Rain's; a right name plays its note. The best is the most notes
+  named. `scripts/check-tempo-climb.ts` (any dev server) reads the next note
+  from `data-climb-next`, names 10 in time (tempo 84 to 104), then a wrong
+  one, then lets a beat pass.
+- **Two Hands** (`/games/two-hands`, `TwoHands.svelte`, rules `two-hands.ts`,
+  tests `two-hands.test.ts`): a polyrhythm in one beat, 2 against 1, 3 against
+  2, 2 against 3, 4 against 3, 3 against 4, drawn as two one-line staves (R
+  over L). Left hand F (or D S A), right J (or K L ;), or the two pads. Three
+  steps: the right hand alone, the left alone (each learnt after 8 clean beats
+  in a row, then Next), then both, which runs until a miss. Each hand is
+  graded on its own (`gradeEcho`, window 30% of that hand's gap, 50 to 120
+  ms); a tap with the hand that should rest is a miss. A bar of clicks first
+  (tap along: the lag), and the pattern can sound under the player (the block
+  sample's accent for the right hand, its beat for the left). The best is for
+  both hands, with the pattern in its label. `scripts/check-two-hands.ts`
+  learns the right hand, then plays both for 4 beats and stops.
+- Both owner-only on production with the ear games (`earGamesShown`), and on
+  the cards. Found while checking: `check-games.ts GAME=solo` fails "the catch
+  is a pop-up and the page does not scroll (332 -> 300)" with or without
+  these changes (the Catch the tune file from before them fails the same).
+
+## Blaine's notes on the new games, and the fixes (15 December 2026)
+
+He found the games "awful". What he asked for, and what changed:
+
+- **Tempo Climb scrolls** ("it doesn't give you any time to look at the new music... continuously flowing"). It is now one endless staff, not 8-note lines that swap. abcjs draws the clef, the key and the staff once, with every note of the pool on it as a pattern. The patterns come off the staff, and each note to read is a copy of its pattern in one `<g>` strip that moves by a transform every frame. The position comes from `beatPosAt` in tempo-climb.ts. A note enters the blue "now" band as its beat starts and leaves it as its beat ends, which is the deadline (the clip starts at the band). Notes are made as they go. Under reduced motion it steps once a beat. `lineAbc` and `LINE_NOTES` stay because the tests use them.
+- **The cards on /games show each game** ("they don't look different at all"). They are drawn by Gemini Neon through Antigravity, as he asked. There is one static SVG and CSS scene for each game in `src/components/games/scenes/`, picked by `GameScene.astro`. There is no abcjs and no island, so nothing draws after load. Each scene has a still frame under reduced motion. `GamePreview.svelte` is now unused.
+- **The setup screens** ("the options just look terrible and the levels and customize buttons look really bad") were also restyled by Gemini Neon. They use one shared look in globals.css (`.game-opts`, `.game-row`, `.game-row-label`, `.game-row-choices`, `.game-row-help`, `.game-start`), and the duplicated local `.row` styles are gone. GameLevels became a compact segmented switch with quieter level tiles. Tap the rhythm's own file was not touched (it has Blaine's uncommitted cursor work).
+- **Two Hands** has a big 4, 3, 2, 1 countdown during the count-in (`data-two-count`), and the pattern is stretched across its box.
+
+## Second pass: smooth scrolling, engraved cards, two lines, a count-in (15 December 2026)
+
+Blaine's notes after the first pass, and what changed:
+
+- **Tempo Climb judders at speed** ("the refresh rate is just so bad"). The notes used to be moved by an SVG attribute driven by `AudioContext.currentTime`, which moves in steps of the sound card's buffer. Now they sit in an HTML lane laid over the abcjs staff, which a CSS `translate3d` moves on its own compositor layer. The clock is the rAF page time, tied to the audio clock once at the start by `audioToPage`, so the notes still cross on the clicks. Notes are re-placed only when a whole beat goes by.
+- **The note should be in the middle of the box on the beat.** The box is now two notes wide with a dotted line down its middle. A note enters a beat early (it may be named from then on), crosses the line on its beat, and is too late as it leaves. The rules did not change.
+- **The cards should be real music** ("this hand-drawn, AI-drawn treble clef and notes looks really bad"). Gemini Neon re-engraved them with LilyPond 2.26: `scripts/render-game-scenes.mjs` writes `src/assets/svgs/scenes/*.svg`, which is committed because Vercel has no LilyPond. Re-run it if a scene's music changes.
+- **Two Hands is two separate lines** ("two completely separate rhythm lines ... instead of just selected 2 versus 3"). two-hands.ts now holds beat cells, levels that draw from them (quarters and halves, eighths, off the beat, sixteenths, dotted, and 3 against 2 last), `makePair` (two different lines, two notes each at least, one rest a line at most), `pairAbc`, and `gradeBar`, which grades each hand with the echo grader and a window under half that hand's shortest gap. A turn is a 4-beat count-in, with the next lines already up to read, then the bar. The polyrhythm ratios, the one-hand steps and their tests are gone. `scripts/check-two-hands.ts` reads each hand's notes from `data-two-right` and `data-two-left`.
+- **A count-in on every game** ("1, 2, ready, go"). `src/lib/games/count-in.ts` (`countWord`, which takes its words from the practice pages' own `countInWordsFor` in `src/lib/count-in.ts`; the tests are `tests/unit/game-count-in.test.ts`) and `CountIn.svelte`, a fixed-height row above the music, never over it, since the count-in is when the music gets read. It is in Tempo Climb, Two Hands, Rhythm Echo (as the status) and Note Rain (over the empty sky, 650 ms a word, before the first note falls). It is not yet in Tap the rhythm (that file has Blaine's uncommitted cursor work) or in the ear games and Catch the tune, which have no beat to count.
+
+## Third pass: Two Hands as a sight-reading exercise, and a tighter Tempo Climb box (15 December 2026)
+
+- **Two Hands is now a regular two-line exercise** ("just make it like regular sight reading. Maybe you can customize the right hand and the left hand ... What if I want to play an eight-bar exercise?"). Each hand's rhythms come from `CELLS` (whole, half, quarter, eighths, off-beat eighth, sixteenths in three groupings, dotted, triplet, quarter and half rests). They are set by a preset (`TWO_PRESETS`, in GameLevels' Levels tab) or chosen per hand in Customize, with the site's engraved rhythm icons. Length is 1, 2, 4 or 8 bars, four to a line (two on a phone). It counts in once, then is played straight through, with each hand's latest note lit, and is graded at the end by `gradeExercise`: each note played or missed, extra taps, the percent and the clean bars. "Play it again" replays the same exercise and "New exercise" makes another. The best is the percent. A hand must have a cell with a note (`playable`). `makeBar` keeps one rest a bar while anything else fits, and a quarter stands in only when nothing chosen fits what is left of a bar.
+- **The Tempo Climb box is the real window** ("it should indicate the area where it's acceptable to hit the correct note early or late. It shouldn't be able to fit 2 notes"). `CLIMB_SLACK` is 0.4 of a beat each side of the note's beat. `answerable` and `missedAt` use it, and the box is drawn that wide. Under half a beat each side, the box never holds two notes. This is a rule change: before, a note could be named from a beat early until its beat was over.
