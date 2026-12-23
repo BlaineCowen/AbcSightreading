@@ -1,6 +1,7 @@
 import { apiGet } from "./api-get";
 import { signedInUser } from "./auth-client";
 import type { Plan } from "./plan";
+import { trackStep } from "./track";
 
 /**
  * The browser's side of billing. The server decides every plan
@@ -64,6 +65,7 @@ const here = (hash: string) => `${location.origin}/account${hash}`;
  * difference for the rest of the year, rather than starting a second one.
  */
 export async function startCheckout(plan: "pro" | "educator", subscriptionId?: string | null) {
+  trackStep("checkout_started", { plan });
   location.href = await post("/api/auth/subscription/upgrade", {
     plan,
     ...(subscriptionId ? { subscriptionId } : {}),

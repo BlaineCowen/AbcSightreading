@@ -32,10 +32,7 @@ Since 9 October 2026 (Blaine: the app was overwhelming for new users;
 `src/lib/tour.ts`, tests `tour.test.ts`). A practice page opened with
 nothing in the address (`window.__srArrival`, kept by Layout before a page
 rewrites its address) by someone not yet greeted shows a welcome card
-(TourLayer.svelte, mounted in Layout; never for students): **Quick start**
-opens step 1 of abcStepByStep and writes it at once
-(`/sightreading?step=sbs-01-rhythm&start=1`), **Show me around** runs the
-walkthrough, Skip closes it. Remembered per browser (`abc-welcome-v1`,
+(TourLayer.svelte, mounted in Layout; never for students). Remembered per browser (`abc-welcome-v1`,
 `abc-tour-<page>-v1`), no database field. The walkthrough is a bubble at a
 time over a dimmed page, each pointing at a control marked
 `data-tour="<id>"` (the steps in `TOUR_STEPS`; a control missing or hidden,
@@ -52,6 +49,31 @@ annotations stay off by default; the tour's Display step says they can be
 added, and that a teacher can set up their own syllables on the account.
 Anything else someone sees (a tenor's treble-8, say) is their own browser's
 saved settings (`sightReadingOptions`, the reader) or a link's.
+
+**Music on the page at once** (22 December 2026; half the visitors who opened
+the site never wrote an exercise). The first bare visit to Unison or Choral
+in a browser, signed out, opens with an exercise already written, as Piano
+and Ensemble always did (`opensWithExercise`, `abc-opened-<page>-v1`). It is
+not asked for, so it does not count against the month, a failure is silent,
+Choral does not download its sounds until Play, and a phone scrolls to the
+score. Once per page per browser; where storage is refused it does not
+happen, or every visit would be a free exercise. Later visits open empty, as
+before. "Bare" is `bareArrival`: only `ref`, `utm_*`, click ids and
+`welcome` may be in the address.
+
+The welcome card is no longer a pop-up over the page but a card in the
+bottom corner (not modal, takes no focus, Tools and Feedback step aside for
+it), shown once the exercise is drawn (`whenOpened`), with text for the page
+it is on: **Read it**, **Show me around**, and on Unison a link to step 1
+(`/sightreading?step=sbs-01-rhythm&start=1`). Close, Esc, Play or New
+exercise dismiss it too.
+
+**Steps counted** (`src/lib/track.ts`, tests `track.test.ts`) in Vercel Web
+Analytics, beside the page views: `first_exercise`, `welcome` (the choice),
+`limit_reached`, `sign_up`, `checkout_started`, `checkout_done`. No name,
+email or id. Never on a student's page: Layout defines `window.va` only where
+it loads the analytics, and without it nothing is sent. /privacy says so; a
+new step that sends anything else has to change that page.
 
 abcStepByStep is easier to find: the preset menu opens on it when no
 built-in preset is active (`sectionToOpen`), a mint strip above the

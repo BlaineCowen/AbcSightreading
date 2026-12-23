@@ -26,6 +26,7 @@
     { href: "/piano-sightreading", short: "Piano", full: "Piano Sight Reading", line: "A tune over an accompaniment" },
     { href: "/ensemble-sightreading", short: "Ensemble", full: "Ensemble Sight Reading", line: "Band, strings and voices together" },
     { href: "/tuner", short: "abcTuner", full: "abcTuner", line: "Tuner, metronome, drone and more" },
+    { href: "/worksheets", short: "Worksheets", full: "Free worksheets", line: "Print sheets for choir or band" },
   ];
   // client:only, so the path is there from the first render.
   const here =
@@ -196,8 +197,8 @@
           </button>
           {#if practiceOpen}
             <div class="practice-menu" role="menu">
-              {#each pages as page, i}
-                {#if i === pages.length - 1}<div class="practice-rule" aria-hidden="true"></div>{/if}
+              {#each pages as page}
+                {#if page.href === "/tuner"}<div class="practice-rule" aria-hidden="true"></div>{/if}
                 <a
                   href={page.href}
                   role="menuitem"

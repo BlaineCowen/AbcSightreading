@@ -21,11 +21,12 @@ clean 2 November 2026.
 Blaine: bring learnmusic.fun's ear-training games over, "with modes for
 scale degree, fixed do, minor", for points "if their teacher lets them";
 Solfège first, then Interval, then Note Rain (which "needs to be fixed").
-learnmusic.fun stays up as its own free site. **Dev only for now** (Blaine,
-17 November 2026: "take off main, only on dev, unless it's just an admin
-feature"): on Production (`VERCEL_ENV` production) the pages, their cards on
-/games and `/api/games/round` are an owner's only (`earGamesShown`); on dev,
-preview and local servers everyone has them. Not in the sitemap until public. Written fresh in Svelte from
+learnmusic.fun stays up as its own free site. Owner-only on Production from
+17 November to 22 December 2026, when Blaine opened all six (Solfège,
+Intervals, Note Rain, Rhythm Echo, Tempo Climb, Two Hands) to everyone: the
+`earGamesShown` and `gameShown` gates are gone, the pages are in `seo.ts`, and
+a teacher can assign them. Points from games are still for the owners'
+classes only. Written fresh in Svelte from
 its ideas, not ported (its question makers use Math.random; these are seeded).
 
 - Rules `src/lib/games/ear-quiz.ts` (tests `ear-quiz.test.ts`, property tests
@@ -108,7 +109,7 @@ its ideas, not ported (its question makers use Math.random; these are seeded).
 - **Note Rain** (`/games/note-rain`, `NoteRain.svelte`, rules
   `note-rain.ts`, tests `note-rain.test.ts`): brought over from
   learnmusic.fun fresh (Blaine called it the storm game: its timed round is a
-  "60-sec storm"). Dev only, as the ear games (`earGamesShown`). Notes fall on
+  "60-sec storm"). Notes fall on
   white cards drawn by abcjs (each note of the round drawn once and reused);
   name the lowest before it lands; a wrong answer rests the buttons 0.45 s
   (no mashing); three strikes. Rounds: a 60-second storm, 20 notes, or
@@ -670,8 +671,7 @@ its spirit, not its names or look:
   asked of /api/generate 8 at a time and topped up, so a run is not a request
   a bar. A bar of count-in first; tapping along with it measures this
   device's lag (`countInLag`), else the Grade tap calibration, else none.
-  Owner-only on production with the ear games (`earGamesShown`), not in the
-  sitemap. End to end: `scripts/check-echo.ts` (any dev server: it answers
+  End to end: `scripts/check-echo.ts` (any dev server: it answers
   /api/generate itself with bars of quarters, taps 3 echoes on the beat,
   then stops tapping: 3 bars, a best kept).
 - **Tempo Climb** (`/games/tempo-climb`, `TempoClimb.svelte`, rules
@@ -697,8 +697,7 @@ its spirit, not its names or look:
   sample's accent for the right hand, its beat for the left). The best is for
   both hands, with the pattern in its label. `scripts/check-two-hands.ts`
   learns the right hand, then plays both for 4 beats and stops.
-- Both owner-only on production with the ear games (`earGamesShown`), and on
-  the cards. Found while checking: `check-games.ts GAME=solo` fails "the catch
+- Found while checking: `check-games.ts GAME=solo` fails "the catch
   is a pop-up and the page does not scroll (332 -> 300)" with or without
   these changes (the Catch the tune file from before them fails the same).
 

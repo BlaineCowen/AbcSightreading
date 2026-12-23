@@ -1,6 +1,6 @@
 /**
- * The first visit: a welcome card offering Quick start (step 1 of
- * abcStepByStep) or a walkthrough, and the walkthrough itself - a few
+ * The first visit: an exercise already on the page, a welcome card beside it
+ * offering step 1 of abcStepByStep or a walkthrough, and the walkthrough itself - a few
  * bubbles, each pointing at one control (`[data-tour="<id>"]` on the page).
  * Skippable, remembered in this browser, and brought back by the "?" button,
  * the navbar's Take the tour, or `?tour=1`. Drawn by TourLayer.svelte.
@@ -59,6 +59,15 @@ export const WELCOME_KEY = "abc-welcome-v1";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 
+/** This browser's storage, or null where it is blocked (reading `localStorage` itself can throw). */
+export function browserStore(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 const read = (store: Store | null, key: string) => {
   try {
     return store?.getItem(key) ?? null;
@@ -83,6 +92,62 @@ export function markWelcomed(store: Store | null) {
   } catch {}
 }
 
+/** Parameters that say where a visitor came from, not where they are going. */
+const FROM_PARAMS = /^(ref|welcome|utm_.*|fbclid|gclid|msclkid|igshid|mc_cid|mc_eid)$/;
+
+/** The address names nothing to open: no step, preset, assignment or shared exercise. An advertiser's ?ref= or Facebook's fbclid is still bare. */
+export function bareArrival({ search, hash }: { search: string; hash: string }): boolean {
+  if (hash.replace(/^#/, "") !== "") return false;
+  return [...new URLSearchParams(search).keys()].every((k) => FROM_PARAMS.test(k));
+}
+
+/**
+ * The opening exercise (22 December 2026): Unison and Choral opened empty, so
+ * a first visit was a card over blank staves and two more presses before any
+ * music. The first bare visit to each page in a browser now opens with an
+ * exercise already written, as Piano always has. It is asked for by nobody,
+ * so it costs none of the month's; that is why it is once a page, and only
+ * signed out (an account's exercises, points and practice are the server's
+ * to count, and only from a press).
+ */
+const openedKey = (page: TourPage) => `abc-opened-${page}-v1`;
+
+export function opensWithExercise(opts: { page: TourPage; search: string; hash: string; store: Store | null }): boolean {
+  // With nowhere to remember it, every visit would be a free exercise.
+  return !!opts.store && bareArrival(opts) && read(opts.store, openedKey(opts.page)) !== "done";
+}
+
+/** Remembers it; false when this browser cannot, and then the page must not write one. */
+export function markOpened(page: TourPage, store: Store | null): boolean {
+  try {
+    store?.setItem(openedKey(page), "done");
+  } catch {}
+  return read(store, openedKey(page)) === "done";
+}
+
+type OpenedWindow = { __srOpened?: boolean };
+
+/** The page has settled how it opens: with an exercise on it, or without. The welcome card waits for this. */
+export function announceOpened(withExercise: boolean) {
+  (window as unknown as OpenedWindow).__srOpened = withExercise;
+  window.dispatchEvent(new CustomEvent("sr-opened"));
+}
+
+/** Resolves to whether the page opened with an exercise; false if it has not said within `ms`. */
+export function whenOpened(ms: number): Promise<boolean> {
+  const w = window as unknown as OpenedWindow;
+  if (w.__srOpened !== undefined) return Promise.resolve(w.__srOpened);
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      window.removeEventListener("sr-opened", done);
+      resolve(!!w.__srOpened);
+    };
+    const timer = setTimeout(done, ms);
+    window.addEventListener("sr-opened", done);
+  });
+}
+
 /**
  * Whether a visit should be greeted: a practice page opened with nothing in
  * the address (a step, a preset, an assignment, a shared exercise all mean
@@ -92,7 +157,7 @@ export function markWelcomed(store: Store | null) {
  */
 export function shouldWelcome(opts: { page: TourPage | null; search: string; hash: string; student: boolean; store: Store | null }): boolean {
   if (!opts.page || opts.student) return false;
-  if (opts.search.replace(/^\?/, "") !== "" || opts.hash.replace(/^#/, "") !== "") return false;
+  if (!bareArrival(opts)) return false;
   if (read(opts.store, WELCOME_KEY) === "done") return false;
   return !tourSeen(opts.page, opts.store);
 }

@@ -3,11 +3,7 @@ import Layout from "../../layouts/Layout.astro";
 import PipFace from "../../components/PipFace.svelte";
 import GameScene from "../../components/games/scenes/GameScene.astro";
 import GameBestLine from "../../components/games/GameBestLine.svelte";
-import { currentUser } from "../../lib/server/api";
-import { earGamesShown } from "../../lib/server/ear-games";
 
-// The ear-training games: on the dev site for everyone, on the live site an owner only.
-const earShown = earGamesShown(await currentUser(Astro.request).catch(() => null));
 
 /**
  * Games (2 November 2026): a rhythm game and Catch the tune, each played on
@@ -16,7 +12,7 @@ const earShown = earGamesShown(await currentUser(Astro.request).catch(() => null
  * from 17 November 2026 (Solfège first), played on one device; a student's
  * rounds earn points when their teacher lets games earn.
  */
-const allGames: { href: string; id: string; title: string; blurb: string; tint: string; solo?: boolean }[] = [
+const games: { href: string; id: string; title: string; blurb: string; tint: string; solo?: boolean }[] = [
   {
     href: "/games/rhythm",
     id: "rhythm",
@@ -80,12 +76,11 @@ const allGames: { href: string; id: string; title: string; blurb: string; tint: 
     solo: true,
   },
 ];
-const games = allGames.filter((g) => !g.solo || earShown);
 ---
 
 <Layout
   title="Music Games for the Classroom | abcSightReading"
-  description="A rhythm game and solfège ear-training games. Play on one device, or host on the big screen while every student plays on their own phone or laptop."
+  description="Free music games: tap rhythms, name notes, and train your ear in solfège and intervals. Play on one device, or host two of them for your whole class."
   themable
 >
   <div class="max-w-5xl mx-auto pb-16 flex flex-col gap-8">

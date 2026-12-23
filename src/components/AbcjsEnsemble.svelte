@@ -264,7 +264,8 @@
   const settingsLink = () => `${location.origin}/ensemble-sightreading?${settingsQuery(settings)}`;
   const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
 
-  async function generate() {
+  /** `opening`: the page writing its own as it opens, not someone pressing New exercise. */
+  async function generate(opening: unknown = false) {
     if (isGenerating) return;
     if (players < 2) {
       error = "Choose at least two players: an ensemble has parts.";
@@ -291,7 +292,7 @@
       history.replaceState(null, "", `${location.pathname}?${settingsQuery(settings)}`);
       await tick();
       await render();
-      void countGeneration();
+      void countGeneration(opening !== true);
       setExercise({
         ...exerciseTraits(abcFor(exercise, null)),
         contest: false,
@@ -461,7 +462,7 @@
     settings = settingsFromQuery(location.search);
     startPractice({ page: "ensemble", assignmentId: null, isBusy: () => isPlaying });
     void loadSaved();
-    void generate();
+    void generate(true);
     return () => {
       document.removeEventListener("pointerdown", away, true);
       document.removeEventListener("keydown", esc);

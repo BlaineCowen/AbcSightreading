@@ -6,6 +6,7 @@
   import { signedInUser } from "../lib/auth-client";
   import { isJoinCode, joinCodeHint, normalizeJoinCode } from "../lib/join-code";
   import { roleQuestion } from "../lib/role-question";
+  import { trackStep } from "../lib/track";
 
   /**
    * Once, just after sign-up: what the account gives, and the one step to the
@@ -80,7 +81,9 @@
 
   let pendingWelcome: string | null = null;
 
+  /** After the question, so a student's account is never counted here. */
   async function showWelcome(address: string | null) {
+    trackStep("sign_up", { method: address ? "email" : "google" });
     email = address ?? "";
     const res = await apiGet("/api/free-month").catch(() => null);
     fm = res?.ok ? await res.json() : null;

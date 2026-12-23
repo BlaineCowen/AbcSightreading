@@ -64,6 +64,10 @@ async function send(text: string) {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ chat_id: CHAT, text, parse_mode: "HTML", disable_web_page_preview: true }),
+  }).catch((e) => {
+    // Bun's own error prints the address it could not reach, and the bot's
+    // token is in it: that went into the log in /tmp for anyone to read.
+    throw new Error(`Telegram could not be reached (${(e as { code?: string })?.code ?? "network error"}).`);
   });
   const j = (await r.json().catch(() => ({}))) as { ok?: boolean; description?: string };
   if (!j.ok) throw new Error(`Telegram: ${j.description ?? r.status}`);

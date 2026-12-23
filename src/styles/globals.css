@@ -963,6 +963,9 @@ html.sr-pop-open .tools-fab,
 html.sr-pop-open .feedback-fab { display: none; }
 /* The walkthrough is showing (TourLayer): Feedback steps aside too. */
 html.sr-tour-open .feedback-fab { display: none; }
+/* The first visit's card has their corner while it is up. */
+html.sr-welcome-open .tools-fab,
+html.sr-welcome-open .feedback-fab { display: none; }
 
 /* A settings pill holding what stopped an exercise being written
    (FailureBanner, failure-fix.ts): ringed in the warning colour, with one

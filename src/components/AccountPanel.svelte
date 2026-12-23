@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { authClient } from "../lib/auth-client";
   import { billingStatus, openBillingPortal, redeemCode, setAutoRenew, startCheckout, type BillingStatus } from "../lib/billing-client";
+  import { trackStep } from "../lib/track";
   import PlanEndingBanner from "./PlanEndingBanner.svelte";
   import UpgradeNotice from "./UpgradeNotice.svelte";
   import FreeMonthOffer from "./FreeMonthOffer.svelte";
@@ -26,6 +27,9 @@
 
   onMount(async () => {
     const params = new URLSearchParams(location.search);
+    // Each branch below takes ?upgraded off the address, so a reload is not counted again.
+    const bought = params.get("upgraded");
+    if (bought === "pro" || bought === "educator") trackStep("checkout_done", { plan: bought });
     // Back from paying for Educator: the classes get their join codes now,
     // whether or not Stripe's webhook has arrived yet.
     if (params.get("upgraded") === "educator") {

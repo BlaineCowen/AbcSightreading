@@ -34,8 +34,6 @@ export const GAME_NAME: Record<GameId, string> = {
   rhythm: "Tap the rhythm",
   tune: "Catch the tune",
 };
-/** The games only an owner sees on the live site for now (earGamesShown): their assignments are hidden there too. */
-export const DEV_ONLY_GAMES: GameId[] = ["solfege", "interval", "note-rain"];
 
 /** The query parameter a game page reads to open an assignment. */
 export const GAME_ASSIGNMENT_PARAM = "ga";

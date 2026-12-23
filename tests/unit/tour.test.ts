@@ -2,9 +2,12 @@ import { describe, expect, test } from "bun:test";
 import {
   FIRST_STEP_HREF,
   TOUR_STEPS,
+  bareArrival,
   isQuickStart,
+  markOpened,
   markTourSeen,
   markWelcomed,
+  opensWithExercise,
   shouldWelcome,
   tourPageFor,
   tourSeen,
@@ -73,6 +76,40 @@ describe("the welcome card", () => {
     const toured = memory();
     markTourSeen("choral", toured);
     expect(shouldWelcome({ ...base, page: "choral", store: toured })).toBe(false);
+  });
+});
+
+describe("the opening exercise", () => {
+  const base = { page: "unison" as const, search: "", hash: "" };
+
+  test("once a page in a browser, greeted before or not", () => {
+    const store = memory();
+    markWelcomed(store);
+    expect(opensWithExercise({ ...base, store })).toBe(true);
+    expect(markOpened("unison", store)).toBe(true);
+    expect(opensWithExercise({ ...base, store })).toBe(false);
+    expect(opensWithExercise({ ...base, page: "choral", store })).toBe(true);
+  });
+
+  test("not over what a link opens", () => {
+    for (const search of ["?step=sbs-01-rhythm", "?assignment=abc", "?clef=bass", "?ref=X&preset=1"]) {
+      expect(opensWithExercise({ ...base, search, store: memory() })).toBe(false);
+    }
+    expect(opensWithExercise({ ...base, hash: "#x=1", store: memory() })).toBe(false);
+  });
+
+  test("where a visitor came from is still a bare visit", () => {
+    for (const search of ["", "?", "?ref=CHOIR10", "?fbclid=abc", "?utm_source=email&utm_campaign=a", "?welcome=1"]) {
+      expect(bareArrival({ search, hash: "" })).toBe(true);
+      expect(shouldWelcome({ ...base, search, student: false, store: memory() })).toBe(true);
+    }
+  });
+
+  test("never where it cannot be remembered: every visit would be a free exercise", () => {
+    const broken = { getItem: () => null, setItem: () => { throw new Error("no"); } };
+    expect(opensWithExercise({ ...base, store: null })).toBe(false);
+    expect(markOpened("unison", broken)).toBe(false);
+    expect(markOpened("unison", null)).toBe(false);
   });
 });
 

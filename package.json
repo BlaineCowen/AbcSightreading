@@ -41,8 +41,8 @@
     "node": "24.x"
   },
   "scripts": {
-    "dev": "astro dev --host",
-    "start": "astro dev --host",
+    "dev": "astro dev --host 127.0.0.1",
+    "start": "astro dev --host 127.0.0.1",
     "build": "astro build && node scripts/fix-vercel-runtime.mjs",
     "preview": "astro preview",
     "astro": "astro",

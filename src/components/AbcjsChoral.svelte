@@ -34,6 +34,8 @@
   import { startPractice } from "../lib/practice-tracker";
   import { ASSIGNMENT_PARAM } from "../lib/practice";
   import { countGeneration, mayGenerate, usage } from "../lib/usage";
+  import { signedInUser } from "../lib/auth-client";
+  import { announceOpened, arrival, bareArrival, browserStore, markOpened, opensWithExercise } from "../lib/tour";
   import { rememberExercise } from "../lib/recent-client";
   import { revealScore } from "../lib/reveal-score";
   import { activePresetToRestore, rememberActivePreset } from "../lib/active-preset";
@@ -1300,7 +1302,7 @@
     // four parts at a middle level reads as what the page is for, where the old
     // C major quarters-and-halves looked like a demo. Links, steps and
     // assignments bring their own settings and skip this.
-    const arrivedBare = !window.location.search && !exerciseParam(window.location.hash);
+    const arrivedBare = bareArrival({ search: window.location.search, hash: exerciseParam(window.location.hash) ?? "" });
     // A link to a ladder step, from the other page's picker or a class's plan.
     const linkedStep = ladderById[new URLSearchParams(window.location.search).get(STEP_PARAM) ?? ""];
     // A UIL level by name, from a class's checklist (class-course.ts uilHref).
@@ -1332,7 +1334,28 @@
     if (linked) openLinkedExercise(linked);
     presetMemoryReady = true;
     window.addEventListener("hashchange", onHashChange);
+    if (opensWithExercise({ page: "choral", ...arrival(), store: browserStore() })) void writeOpener();
+    else announceOpened(false);
   });
+
+  /**
+   * The exercise a first visit opens with (tour.ts opensWithExercise): written
+   * from the settings on the page, not counted, and quiet if it cannot be.
+   */
+  let opener = false;
+  async function writeOpener() {
+    if ((await signedInUser()) || !markOpened("choral", browserStore())) return announceOpened(false);
+    // New exercise pressed already: theirs is on its way.
+    if (isGenerating || renderedTune) return announceOpened(true);
+    opener = true;
+    try {
+      await handleClick();
+    } finally {
+      opener = false;
+    }
+    if (!renderedTune) generationError = null;
+    announceOpened(!!renderedTune);
+  }
 
   /** The saved preset the settings came from, whole, for remembering it. */
   let activeSavedPreset: SavedPreset | null = null;
@@ -1949,10 +1972,17 @@
   let isPreparing = false;
 
   async function handlePlay() {
-    if (!synthControl || isPreparing) return;
+    if ((!synthControl && !renderedTune) || isPreparing) return;
     isPreparing = true;
     try {
       if (!(await ensureAudioRunning())) return;
+      // The exercise the page opened with: its sounds are built now, at the tempo as it stands.
+      if (!synthControl && !synthBuild) {
+        await initSynth(renderedTune);
+        if (generatedBpm > 0 && bpm !== generatedBpm) {
+          try { synthControl?.setWarp(Math.round((bpm / generatedBpm) * 100)); } catch {}
+        }
+      }
       // A rebuild started by muting or the mix slider is not awaited where it
       // starts; playing before it finishes would start a half-built synth.
       // Capped, so a build that never settles cannot hold Play forever.
@@ -2758,7 +2788,7 @@
 
     // The monthly allowance (src/lib/usage.ts); GenerationLimit says what to do when it is used up.
     // Counted only once the exercise is on the page (countGeneration, below).
-    if (!(await mayGenerate())) return;
+    if (!opener && !(await mayGenerate())) return;
 
     // Draw the key for this exercise. With one key selected this is that key, so
     // nothing changes for the ordinary case.
@@ -2905,17 +2935,22 @@
       startChar = null;
       pausedHere = false;
       // The score is on the page: now it counts.
-      void countGeneration();
-      setExercise(pointsMeta(renderedString));
-      revealScore(document.getElementById("paper"));
+      if (!opener) {
+        void countGeneration();
+        setExercise(pointsMeta(renderedString));
+      }
+      // Nobody pressed anything for the opener: a page moves by itself only on a phone, where the score is off the screen.
+      if (!opener || window.innerWidth <= 640) revealScore(document.getElementById("paper"));
       createPlaybackCursor();
       cursorBeats = newMetronomeBeatState();
+      generatedBpm = bpm;
+      // The opener's sounds wait for Play (handlePlay): a first visit does not download them unasked.
+      if (opener) return;
 
       generatingStage = "audio";
       await tick();
       await painted();
       await initSynth(renderedTune);
-      generatedBpm = bpm;
     } catch (error: unknown) {
       // Cancelling is not a failure: the exercise already on screen stays.
       if (error instanceof JobCancelled) return;
