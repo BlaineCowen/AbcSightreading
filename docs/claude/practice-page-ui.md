@@ -42,7 +42,8 @@ phone), `?tour=1`, or `/how-to-use`. Keep `data-tour` on the controls when
 moving them.
 
 Defaults on a first visit (checked in a fresh browser on production, 9
-November 2026): treble, F major, do mi so, 8 bars, Reading as Any, no
+November 2026): treble, F major, do re mi fa so (do mi so until 24 December
+2026; saved options and old links keep theirs), 8 bars, Reading as Any, no
 solfège, no rhythm syllables, counting voice off (`DEFAULT_VOICE`). Quick
 start's step 1 is a rhythm drill and shows ta and ti-ti by design. Blaine:
 annotations stay off by default; the tour's Display step says they can be

@@ -581,9 +581,10 @@ and with phrasing, beside 338 folk tunes and the past TMEA melodies:
   after changing a weight, run the suite several times.
 - **The folk tunes are not in this project** and must not be: the collection
   (Essen, through music21) is for non-commercial use. Only counts are kept.
-- **Not changed: the page's default, do mi so with eighths.** With no
-  neighbouring notes chosen every eighth pair repeats its note, so about 80%
-  of its moves are repeats, tune or no tune. Blaine's to decide.
+- **Do mi so with eighths cannot be a tune.** With no neighbouring notes
+  chosen every eighth pair repeats its note (eighths only step), so about 80%
+  of its moves are repeats. It was the page's first-visit default, so the
+  default is do re mi fa so since 24 December 2026.
 
 ### Beat flow (10 December 2026)
 
