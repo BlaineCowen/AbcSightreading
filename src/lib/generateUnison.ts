@@ -2,6 +2,7 @@ import { keySignatures as sharedKeySignatures } from "../resources/key-signature
 import { cleanProportionParams } from "./line-proportions";
 import { chords } from "../resources/chords";
 import { writeProgressionLine } from "./unison-progressions";
+import { echoRhythm, phrasingFrom, planMelody, trueEchoes, type MelodyPlan } from "./unison-melody";
 import type { Chord } from "../types/ChordSet";
 import { type Rhythm } from "../resources/rhythms";
 import { noteArray } from "../resources/noteArray";
@@ -3219,7 +3220,7 @@ function createNewSrOnce(params: any) {
      * writes it.
      */
     const useProgressions = params.progressions === true;
-    const writeLine = (rhythm: RhythmWithPattern[]): any[] | null => {
+    const writeLine = (rhythm: RhythmWithPattern[], melody?: MelodyPlan): any[] | null => {
         const line = writeProgressionLine({
           noteList: unisonNoteList,
           scaleDegrees: Array.from(params.scaleDegrees as Set<number>),
@@ -3233,15 +3234,48 @@ function createNewSrOnce(params: any) {
           shortCaps,
           sharps: [...sharpScaleDegrees],
           flats: [...flatScaleDegrees],
+          ...(typeof params.alteredMax === "number" ? { alteredMax: params.alteredMax } : {}),
+          ...(melody
+            ? {
+                melody,
+                intervalWeights: Array.isArray(params.intervalWeights) ? (params.intervalWeights as number[]) : null,
+                centerPull: typeof params.centerPull === "number" ? params.centerPull : 0,
+              }
+            : {}),
         });
-        return line ? [line.chordProgression, line.notes, line.harmony] : null;
+        // A line that only steps has chords to lean on, not chords to play.
+        return line ? [line.chordProgression, line.notes, useProgressions ? line.harmony : undefined] : null;
     };
     /**
      * A rhythm and a line over it. Over progressions a rhythm that will not
      * take a line (a chromatic note with nowhere to resolve, say) is drawn
      * again, PROGRESSION_RHYTHMS times, before the older walk writes it.
      */
+    /**
+     * `phrasing`: the line is written as a tune (unison-melody.ts), its
+     * rhythm brought back where the plan brings a bar back. Where no such
+     * line fits, the exercise is written as it always was.
+     */
+    const phrasing = phrasingFrom(params.phrasing);
+    const chromatic = sharpScaleDegrees.size + flatScaleDegrees.size > 0;
     const drawOnce = (): { rhythm: RhythmWithPattern[]; line: any[] } => {
+      if (phrasing && (useProgressions || !chromatic)) {
+        for (let a = 0; a < PROGRESSION_RHYTHMS; a++) {
+          let planned = echoRhythm(
+            drawRhythm(),
+            planMelody(Number(measures), phrasing),
+            timeSig.tsPerMeasure,
+            beatUnitOf(params.selectedTimeSignature ?? timeSig.name),
+          );
+          // Exact skips: a returning bar may not run the eighths on past four.
+          if (maxSkip.kind === "custom") {
+            const capped = capEighthRuns(planned.rhythm, { selected: params.rhythms ?? [] });
+            planned = { rhythm: capped, plan: trueEchoes(planned.plan, capped, timeSig.tsPerMeasure) };
+          }
+          const line = writeLine(planned.rhythm, planned.plan);
+          if (line) return { rhythm: planned.rhythm, line };
+        }
+      }
       if (useProgressions) {
         for (let a = 0; a < PROGRESSION_RHYTHMS; a++) {
           const rhythm = drawRhythm();

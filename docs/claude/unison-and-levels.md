@@ -518,6 +518,74 @@ check-tmea, the Unison sweep and the regression snapshots unchanged. Share
 links also refused the tenor's `treble-8` clef (`UNISON_CLEFS`), so a TMEA
 Tenor link never opened; it is allowed now.
 
+### Musical lines: what a tune is here (24 December 2026)
+
+Blaine: the biggest complaint about competitors is that the examples "feel so
+random and unmusical". `src/lib/unison-melody.ts` says what musical means, as
+six things that can be counted:
+
+1. **Question and answer.** The first phrase stops open (re, so or ti, on V
+   three times in four); the last comes home to do, by step.
+2. **An idea that comes back.** Some bars return: as they were, moved up or
+   down (a sequence), or as their rhythm with new notes.
+3. **A shape.** Each phrase rises to a high point and falls; the top note is
+   a moment, not a place the line lives.
+4. **Motion with a reason.** Steps carry on, a leap turns back, ti goes to
+   do, no rocking (mi re mi re).
+5. **Harmony under it** (Chord progressions, above) and 6. **a breath** at
+   the end of a phrase (the rhythm writer). Both were there before.
+
+How it runs: `unisonProportions` sends `phrasing` with every sung line:
+`"tune"`, or `"audition"` for TMEA, which plans the question, the answer and
+the shape but **brings no bar back** (none of the twelve past Area melodies
+does). In `drawOnce` (generateUnison.ts) `planMelody` draws a form,
+`echoRhythm` copies the returning bars' rhythm, `phraseHarmony` writes the
+chords (this replaces the drawn PROGRESSIONS when phrasing is on), and
+`writeProgressionLine` leans toward the plan, writes up to 10 lines and keeps
+the one `tuneCost` likes best. If nothing fits, the older writers run as they
+did. Everything is a preference, so no exercise fails for want of a tune.
+Without `phrasing` (Piano, the regression snapshots) nothing changes. Lines
+by step only, once written by the note-by-note walk, are written this way too
+(`soft`: the chords lean, no chord names are returned).
+
+Measured by `scripts/measure-musicality.ts` (`SHOW=3` prints lines), without
+and with phrasing, beside 338 folk tunes and the past TMEA melodies:
+
+| | all notes | do to so by step | TMEA IV | folk | past TMEA |
+|---|---|---|---|---|---|
+| bar rhythm heard before | .20 to .40 | .19 to .40 | .10 to .12 | .44 | .18 |
+| bar 4 ends open | .34 to .86 | .46 to .55 | .44 to .83 | .57 | .75 |
+| phrase is an arch | .32 to .55 | .21 to .48 | .39 to .57 | .32 | .46 |
+| top note comes (times) | 1.8 to 1.5 | 6.5 to 3.2 | 1.7 to 1.4 | 1.7 | 1.75 |
+| rocking | .17 to .15 | .51 to .18 | .11 to .13 | .10 | .10 |
+| ends on do | 1 to 1 | .34 to 1 | 1 to 1 | 1 | .67 |
+| a 4th or more | .09 to .07 | 0 | .20 to .20 | .12 | .25 |
+
+- **More is not better.** The first forms brought a bar back in 83% of lines
+  (folk: 39%) and every bar 4 stopped on V: it sounded like a formula. The
+  forms and `OPEN_ON_V` were loosened until the numbers sat near the tunes'.
+- **The shape smooths leaps away.** TMEA's 4ths and wider fell to .13 before
+  `LEAPS_KEPT` and `LEAP_PUSH` (unison-progressions.ts) put them back. After
+  changing a weight here, check that row.
+- **The page and the scripts used to run different writers.** The harmony
+  writer the page uses for TMEA ignored `intervalWeights`, `centerPull` and
+  `alteredMax` (December's tunings), which had been measured on the older
+  walk because `tmeaGenerationParams` did not send `progressions`. Now the
+  TMEA and NYSSMA builders send what the page does, and the writer honours
+  all three (centerPull lightly: the shape does most of that work).
+- **Exact skips**: a returning bar can join two runs of eighths over a
+  barline, so `capEighthRuns` runs again after the echo.
+- **A listed skip is part of the level.** The judge likes smooth lines, so
+  about 1 NYSSMA exercise in 1,400 came out with none of its listed skips
+  until `NO_SKIP_COST`; now none in 36,000. One green test run missed it:
+  after changing a weight, run the suite several times.
+- **The folk tunes are not in this project** and must not be: the collection
+  (Essen, through music21) is for non-commercial use. Only counts are kept.
+- **Do mi so with eighths cannot be a tune.** With no neighbouring notes
+  chosen every eighth pair repeats its note (eighths only step), so about 80%
+  of its moves are repeats. It was the page's first-visit default, so the
+  default is do re mi fa so since 24 December 2026.
+
 ### Beat flow (10 December 2026)
 
 Blaine: the rhythms "feel so random", awkward for singers (two eighths, a

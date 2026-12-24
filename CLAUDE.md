@@ -232,6 +232,10 @@ make assignments on localhost unless that is the task, and never point
   `scripts/check-proportions.ts` (a ladder or course step's new figure must
   not be crowded out; `FLOW_ONLY=1` shows the beat flow's effect alone) and
   `check-ladder.ts`.
+- If the diff touches `src/lib/unison-melody.ts` or the weights in
+  `unison-progressions.ts`, run `scripts/measure-musicality.ts` and read it
+  beside the folk and past TMEA columns: more repetition is not better, and
+  TMEA must keep its leaps (a 4th or more, about .20).
 - If the diff puts an expression in Svelte markup, open the page: a
   TypeScript cast there (`value as T`) passes `astro check` and the page
   fails to compile (4 December 2026).

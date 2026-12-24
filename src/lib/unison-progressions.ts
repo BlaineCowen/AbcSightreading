@@ -31,8 +31,10 @@
 import type { Chord } from "../types/ChordSet";
 import type { RhythmWithPattern } from "./types";
 import { isAllowedMove, type SkipPolicy } from "./skip-policy";
+import { skipCount } from "./unison-phrasing";
 import { figureCap, type ShortCaps } from "./short-note-skips";
 import { chords as ALL_CHORDS } from "../resources/chords";
+import { isQuestion, phraseHarmony, targetAt, tuneCost, type MelodyPlan } from "./unison-melody";
 
 export interface Progression {
   id: string;
@@ -258,10 +260,22 @@ export interface ProgressionLineInput {
   /** Selected chromatic degrees, 0-based: each gets a chromatic phrase. */
   sharps?: number[];
   flats?: number[];
+  /** The most altered notes the line may sing (TMEA Level IV: one). Without it, as many as the phrases want. */
+  alteredMax?: number;
   /** For tests: a progression by id instead of a random one. */
   progressionId?: string;
   /** The progressions to choose from, when not the table above (the piano levels have their own, I and V only at first). */
   progressions?: Progression[];
+  /**
+   * Write a tune (unison-melody.ts): the bars that come back, a question and
+   * an answer, a shape to each phrase. Without it the writer is what it was,
+   * which is what the piano pages and the pinned tests use.
+   */
+  melody?: MelodyPlan;
+  /** With `melody`: how likely each size of move is, a repeat first (generateUnison `intervalWeights`). */
+  intervalWeights?: number[] | null;
+  /** With `melody`: how hard the line keeps to the middle of its range (generateUnison `centerPull`). */
+  centerPull?: number;
 }
 
 export interface ProgressionLine {
@@ -272,6 +286,21 @@ export interface ProgressionLine {
   chordProgression: { chord: Chord; length: number; triadDegrees: number[] }[];
   notes: LineNote[];
 }
+
+/** With a melody plan: lines written before the most tuneful is kept, and how good is good enough. */
+const TUNE_CHOICES = 10;
+const TUNE_ENOUGH = 0.4;
+/** Where move sizes are asked for (TMEA): how much of the asked share of leaps a line is judged for, and how much more one is wanted than the weights say. */
+const LEAPS_KEPT = 0.8;
+const LEAP_PUSH = 1.5;
+/** Exact skips: what a line without a listed skip is charged, more than all the rest together. */
+const NO_SKIP_COST = 20;
+/** With a melody plan: how much a returning bar's own notes are wanted. */
+const SAME_WEIGHT = 14;
+const SEQUENCE_WEIGHT = 8;
+
+/** Whether a line may move by more than a step at all. */
+const canSkip = (policy: SkipPolicy) => (policy.kind === "custom" ? policy.moves.length > 0 : policy.maxSkip > 1);
 
 /** How many tries the search gets (nodes visited) before the writer gives up on this rhythm. */
 const SEARCH_BUDGET = 8000;
@@ -336,7 +365,14 @@ export function writeProgressionLine(input: ProgressionLineInput): ProgressionLi
       return !!c && pitches.some((n) => c.triadNotes.includes(mod7(n.degree)));
     });
   const usable = (input.progressions ?? PROGRESSIONS).filter((p) => (input.progressionId ? p.id === input.progressionId : true) && fits(p));
-  if (!usable.length) return null;
+  if (!usable.length && !input.melody) return null;
+  const melody = input.melody;
+  /**
+   * A line that may only step cannot reach a chord note on every strong beat
+   * (it got stuck on two notes), so with a plan its chords lean on it rather
+   * than hold it. Nothing is played under it: the caller gets no harmony.
+   */
+  const soft = !!melody && !canSkip(policy);
 
   // The chromatic notes, in a random order of turns, each with the progressions that fit it.
   const inRange = (pv: number) => noteList.some((n) => n.pitchValue === pv);
@@ -388,6 +424,41 @@ export function writeProgressionLine(input: ProgressionLineInput): ProgressionLi
     }
   }
 
+  if (melody) {
+    const chordFits = (name: string) => {
+      const c = chordByName.get(name);
+      return !!c && pitches.some((n) => c.triadNotes.includes(mod7(n.degree)));
+    };
+    const span = pitches[pitches.length - 1].pitchValue - pitches[0].pitchValue;
+    // The leaps the weights ask for: the shape of a phrase alone would smooth them away.
+    const asked = input.intervalWeights;
+    const leaps = asked ? (LEAPS_KEPT * asked.slice(3).reduce((a, b) => a + b, 0)) / asked.reduce((a, b) => a + b, 0) : 0;
+    let tune: { line: ProgressionLine; cost: number } | null = null;
+    for (let k = 0; k < TUNE_CHOICES; k++) {
+      const phrases = phraseHarmony(melody, input.minor, chordFits);
+      if (!phrases) return null;
+      const line = writeOver({ id: "question-answer", label: "question and answer", mode: input.minor ? "minor" : "major", bars: phrases[0] }, phrases);
+      if (!line) {
+        // Nothing over this rhythm: a second look, then the caller's other ways.
+        if (k >= 2 && !tune) return null;
+        continue;
+      }
+      let at = 0;
+      const sungNotes = line.notes.flatMap((n, i) => {
+        const bar = Math.floor(at / barUnits);
+        at += rhythm[i].totalValue;
+        if ((rhythm[i] as any).rest) return [];
+        return [{ pitch: n.pitchValue, degree: mod7(n.degree), bar, held: i > 0 && figureCap(i, rhythm as any, shortCaps) === 0 }];
+      });
+      let cost = tuneCost(sungNotes, melody, selected, span, leaps);
+      // Listed skips are what the level drills: a line without one loses to any line with one.
+      if (policy.kind === "custom" && policy.moves.length && skipCount(sungNotes.map((n) => n.pitch)) === 0) cost += NO_SKIP_COST;
+      if (!tune || cost < tune.cost) tune = { line, cost };
+      if (cost <= TUNE_ENOUGH) break;
+    }
+    return tune?.line ?? null;
+  }
+
   // Each fitting progression in random order: lines over up to LINE_CHOICES
   // of them, keeping the one that marks time least. In a narrow range with
   // few skips a chord can leave one note to sing (V over do to la, rising
@@ -404,7 +475,7 @@ export function writeProgressionLine(input: ProgressionLineInput): ProgressionLi
   }
   return best?.line ?? null;
 
-  function writeOver(progression: Progression): ProgressionLine | null {
+  function writeOver(progression: Progression, phraseBars?: string[][][]): ProgressionLine | null {
     // The plan: which phrases are chromatic, and over what.
     const phraseCount = Math.max(1, Math.ceil(input.measures / 4));
     const lastBars = input.measures - 4 * (phraseCount - 1);
@@ -414,7 +485,7 @@ export function writeProgressionLine(input: ProgressionLineInput): ProgressionLi
     const barChromatic: (ChromaticNote | null)[] = [];
     for (let p = 0; p < phraseCount; p++) {
       const chromatic = chromatics.length && (phraseCount === 1 || p % 2 === 1) ? chromatics[Math.floor(p / 2) % chromatics.length] : null;
-      let bars = progression.bars;
+      let bars = phraseBars?.[p] ?? progression.bars;
       if (chromatic?.progressions) {
         // One progression per note, so its phrases rhyme when it comes back.
         if (!picked.has(chromatic)) picked.set(chromatic, chromatic.progressions[Math.floor(Math.random() * chromatic.progressions.length)]);
@@ -464,6 +535,26 @@ export function writeProgressionLine(input: ProgressionLineInput): ProgressionLi
     });
     const sung = slots.filter((s) => !s.rest);
     if (!sung.length) return null;
+    // With a plan: each sung note's bar, its place among the bar's notes, and
+    // how far through its phrase it comes.
+    const places: { bar: number; nth: number; through: number }[] = [];
+    const firstInBar = new Map<number, number>();
+    if (melody) {
+      const startOf: number[] = [];
+      let t = 0;
+      for (const r of rhythm) {
+        startOf.push(t);
+        t += r.totalValue;
+      }
+      sung.forEach((s, j) => {
+        const bar = Math.floor(startOf[s.k] / barUnits);
+        if (!firstInBar.has(bar)) firstInBar.set(bar, j);
+        const phraseStart = s.phrase * 4 * barUnits;
+        const phraseEnd = Math.min(t, phraseStart + 4 * barUnits);
+        const lastStart = Math.max(...sung.filter((o) => o.phrase === s.phrase).map((o) => startOf[o.k]));
+        places.push({ bar, nth: j - firstInBar.get(bar)!, through: (startOf[s.k] - phraseStart) / Math.max(1, Math.min(phraseEnd, lastStart) - phraseStart) });
+      });
+    }
 
     /**
      * Can the note after sung slot `j` be the resolution of the phrase's
@@ -497,6 +588,57 @@ export function writeProgressionLine(input: ProgressionLineInput): ProgressionLi
     const highest = pitches[pitches.length - 1].pitchValue;
     const middle = (lowest + highest) / 2;
     const step = (alter: Alteration) => (alter === "sharp" ? 1 : -1);
+    /** With a plan: the do this line comes home to, low ones likelier, and the height it stands at. */
+    const span = Math.max(1, highest - lowest);
+    const dos = pitches.filter(isDo).map((n) => n.pitchValue);
+    const homeDo = dos[Math.floor(Math.random() ** 1.7 * dos.length)];
+    const homeAt = (homeDo - lowest) / span;
+    // How loosely the line follows its shape: an audition line leaps more.
+    const width = Math.max(1.8, span * (melody?.phrasing === "audition" ? 0.65 : 0.36));
+
+    /**
+     * With a plan: how much sung slot `j` wants this note for the tune's
+     * sake. The shape of its phrase, the bar it brings back, and motion that
+     * carries on.
+     */
+    const tuneful = (c: Cand, j: number, prev: Cand | null, before: Cand | null) => {
+      const place = places[j];
+      const pv = c.note.pitchValue;
+      const phrase = Math.min(sung[j].phrase, melody!.phrases.length - 1);
+      const last = phrase === melody!.phrases.length - 1;
+      const home = isQuestion(phrase, melody!.phrases.length) ? null : homeAt;
+      const target = lowest + span * targetAt(melody!.phrases[phrase], Math.min(1, place.through), home);
+      let w = 0.04 + Math.exp(-(((pv - target) / width) ** 2));
+      const echo = melody!.echoes[place.bar];
+      if (echo && echo.how !== "rhythm") {
+        const source = firstInBar.get(echo.from);
+        const then = source === undefined ? undefined : chosen[source + place.nth];
+        const first = source === undefined ? undefined : chosen[source];
+        if (then && first && echo.how === "same") w *= then.note.pitchValue === pv ? SAME_WEIGHT : 1;
+        else if (then && first) {
+          if (place.nth === 0) {
+            const by = Math.abs(pv - first.note.pitchValue);
+            w *= by === 1 ? 5 : by === 2 ? 4 : by === 0 ? 0.3 : 1;
+          } else if (prev) {
+            const was = then.note.pitchValue - chosen[source! + place.nth - 1].note.pitchValue;
+            const is = pv - prev.note.pitchValue;
+            w *= is === was ? SEQUENCE_WEIGHT : Math.sign(is) === Math.sign(was) ? 3 : 0.4;
+          }
+        }
+      } else if (prev && before) {
+        // New material: a run of steps goes on a little.
+        const is = pv - prev.note.pitchValue;
+        if (melody!.phrasing === "tune" && Math.abs(is) === 1 && is === prev.note.pitchValue - before.note.pitchValue) w *= 1.5;
+      }
+      if (prev && !prev.alter && mod7(prev.note.degree) === 6) w *= pv === prev.note.pitchValue + 1 ? 2.5 : 0.7;
+      const left = sung.length - 1 - j;
+      // Home by step: re or ti before the last do, as 82% of folk tunes and most TMEA melodies close.
+      if (last && left === 1) w *= Math.abs(pv - homeDo) === 1 ? 8 : 1;
+      if (last && left === 0) w *= pv === homeDo ? 4 : 1;
+      // The shape already keeps the line off the edges: a lighter pull than the walk's does the rest.
+      if (input.centerPull) w *= Math.exp(-0.4 * input.centerPull * ((pv - middle) / Math.max(1, span / 2)) ** 2);
+      return w;
+    };
 
     /** How much a candidate is wanted after `prev` (and the move before it), given how often each pitch was sung. */
     const weight = (c: Cand, prev: Cand | null, before: Cand | null, count: Map<number, number>) => {
@@ -506,6 +648,9 @@ export function writeProgressionLine(input: ProgressionLineInput): ProgressionLi
         const rise = n.pitchValue - prev.note.pitchValue;
         const d = Math.abs(rise);
         w = [REPEAT_WEIGHT, 3, 2, 1.1, 0.7, 0.45, 0.3, 0.25][Math.min(d, 7)];
+        // The size of moves asked for, where a plan is followed (its step is this table's 3).
+        const asked = melody && input.intervalWeights;
+        if (asked) w = ((d >= 3 ? LEAP_PUSH : 1) * 3 * asked[Math.min(d, asked.length - 1)]) / (asked[1] || 1);
         // A chromatic step (fa to fi) is a semitone, not a repeat.
         if (d === 0 && c.alter !== prev.alter) w = 3;
         // A third time on one pitch only when the harmony leaves little else
@@ -555,7 +700,10 @@ export function writeProgressionLine(input: ProgressionLineInput): ProgressionLi
         for (let i = j - 1; i >= 0 && sung[i].phrase === slot.phrase; i--) if (chosen[i].alter) return true;
         return false;
       };
-      const mustAlter = deadline.get(slot.phrase) === j && !phraseHasAltered();
+      const alteredFull =
+        input.alteredMax !== undefined &&
+        chosen.slice(0, j).filter((c, i) => c.alter && (chosen[i - 1]?.note.pitchValue !== c.note.pitchValue || !chosen[i - 1]?.alter)).length >= input.alteredMax;
+      const mustAlter = !alteredFull && deadline.get(slot.phrase) === j && !phraseHasAltered();
       const options: { item: Cand; w: number }[] = [];
       for (const n of noteList) {
         const deg = mod7(n.degree);
@@ -572,9 +720,10 @@ export function writeProgressionLine(input: ProgressionLineInput): ProgressionLi
         }
         for (const c of forms) {
           if (mustAlter && !c.alter) continue;
+          if (alteredFull && c.alter) continue;
           if (j === 0 && (c.alter || !(c.tone && [0, 2, 4].includes(deg)))) continue;
           if (left === 0 && !(isDo(n) && c.tone && !c.alter)) continue;
-          if (!c.tone && (slot.chordTone && !c.alter ? true : !prev || !nextIsSungNeighbour)) continue;
+          if (!soft && !c.tone && (slot.chordTone && !c.alter ? true : !prev || !nextIsSungNeighbour)) continue;
           if (c.alter && (!prev || !resolvesAfter(j))) continue;
           if (homeFrom(c) > left) continue;
           if (prev) {
@@ -584,12 +733,15 @@ export function writeProgressionLine(input: ProgressionLineInput): ProgressionLi
             if (prev.alter && c.alter) continue;
             // A passing or neighbour note (altered too) is approached by step, and the note after one leaves it by step.
             if ((!c.tone || c.alter) && d > 1) continue;
-            if (!c.tone && !c.alter && d !== 1) continue;
-            if (!prev.tone && !prev.alter && d !== 1) continue;
+            if (!soft && !c.tone && !c.alter && d !== 1) continue;
+            if (!soft && !prev.tone && !prev.alter && d !== 1) continue;
             if (d > slot.cap) continue;
             if (!isAllowedMove(sungNote(prev), sungNote(c), slot.length, policy, sung[j - 1].length)) continue;
           }
-          options.push({ item: c, w: weight(c, prev, before, count) });
+          let w = weight(c, prev, before, count);
+          if (melody) w *= tuneful(c, j, prev, before);
+          if (soft && slot.chordTone && !c.tone) w *= 0.4;
+          options.push({ item: c, w });
         }
       }
       return order(options);

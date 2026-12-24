@@ -261,6 +261,13 @@
    * note to resolve in, so sharp 4 in G could never be written at all.
    */
   const DEFAULT_TREBLE_RANGE = { min: 14, max: 21 };
+  /**
+   * The notes a first visit starts with: do to so. It was do mi so, where
+   * every eighth pair had to repeat its note (eighths only step) and the
+   * first exercise anyone saw was four fifths repeated notes (Blaine, 24
+   * December 2026). Saved options and links from before keep do mi so.
+   */
+  const DEFAULT_SCALE_DEGREES = [1, 2, 3, 4, 5];
   const maxSkipOptions = [1, 2, 3, 4, 5, 6, 7, 8];
 
   // ── Tab state ─────────────────────────────────────────────────────────────
@@ -1298,7 +1305,7 @@
     return {
       selectedClef: "treble",
       selectedRange: { ...DEFAULT_TREBLE_RANGE },
-      selectedScaleDegrees: new Set<number>([1, 3, 5]),
+      selectedScaleDegrees: new Set<number>(DEFAULT_SCALE_DEGREES),
       selectedSharpDegrees: new Set(),
       selectedFlatDegrees: new Set(),
       minorScaleDegrees: new Set<number>(DEFAULT_MINOR_DEGREES),
@@ -1888,7 +1895,7 @@
   // ── Dirty indicators ──────────────────────────────────────────────────────
   const DEFAULTS = {
     key: 'F', clef: 'treble', timeSig: '4/4', measures: 8,
-    maxSkip: 4, scaleDegrees: [1, 3, 5], range: DEFAULT_TREBLE_RANGE,
+    maxSkip: 4, scaleDegrees: DEFAULT_SCALE_DEGREES, range: DEFAULT_TREBLE_RANGE,
   };
   $: setupDirty = [...selectedKeys].join(",") !== DEFAULTS.key || selectedClef !== DEFAULTS.clef ||
     [...selectedTimeSignatures].join(",") !== DEFAULTS.timeSig || measures !== DEFAULTS.measures;
