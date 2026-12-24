@@ -1,5 +1,5 @@
 import { capsFor } from "./short-note-skips";
-import { ALL_LAND_ON, chipMoves, policyFor, type SkipChipId, type SkipSettings } from "./skip-settings";
+import { ALL_LAND_ON, chipMoves, policyFor, progressionForPolicy, type SkipChipId, type SkipSettings } from "./skip-settings";
 import type { SkipMove, SkipPolicy } from "./skip-policy";
 import type { DynamicMark } from "./dynamics";
 import { rangeForSpan } from "./ladder";
@@ -162,6 +162,9 @@ export function nyssmaGenerationParams(
     ...capsFor({ onePitch: false }),
     // A sung line's beat flow, as the page sends it (line-proportions.ts).
     beatFlow: true,
+    // ...and written as a tune, over a progression when it may skip (unison-melody.ts, skip-settings.ts).
+    phrasing: "tune",
+    progressions: progressionForPolicy(nyssmaPolicy(level)),
     accidentalsFollowStep: true,
     // Without a progression (Level I only steps) the line still ends on do.
     endOnDo: true,

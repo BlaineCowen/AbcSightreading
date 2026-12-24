@@ -287,6 +287,11 @@ export function tmeaGenerationParams(l: TmeaLevel, opts: { key: string; meter: s
     ...TMEA_SHORT_CAPS,
     // A sung line's beat flow, as the page sends it (line-proportions.ts).
     beatFlow: true,
+    // ...and its shape: a question and an answer, nothing brought back (unison-melody.ts).
+    phrasing: "audition",
+    // Over a chord progression, as the page writes it: the worksheets and the
+    // checks used to leave this out, so they measured a writer no one saw.
+    progressions: true,
     accidentalsFollowStep: true,
     ...(l.sharpDegrees.length ? { alteredDraw: TMEA_ALTERED_DRAW } : {}),
     dynamics: [],

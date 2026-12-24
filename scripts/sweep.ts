@@ -188,6 +188,8 @@ for (const rhythmOnly of [false, true]) {
             scaleDegrees: new Set([1, 2, 3, 4, 5, 6, 7]),
             key: "C", chords: ["1", "2", "3", "4", "5", "6", "7"],
             showSolfege: !rhythmOnly, rhythmOnly, progressions: progressionsFromEnv(PROGRESSIONS, 4),
+            // As the page sends every sung line (line-proportions.ts unisonProportions).
+            ...(rhythmOnly ? {} : { beatFlow: true, phrasing: "tune" }),
             showRhythmSyllables: true, syllableSystemId,
             partsObject: { numofParts: 1, parts: { Unison: {
               chordNoteObject: [], order: 0, smallName: "U", selectedRange: [14, 21] } } },
@@ -224,6 +226,7 @@ if (process.env.MINOR !== "0") {
                 rhythms: allRhythms.filter((r) => rhythmNames.includes(r.name)),
                 scaleDegrees: degrees, selectedSharpDegrees: scale.sharps, selectedFlatDegrees: [],
                 key, showSolfege: true, rhythmOnly: false, progressions: progressionsFromEnv(PROGRESSIONS, 4),
+                beatFlow: true, phrasing: "tune",
                 showRhythmSyllables: false, syllableSystemId: "kodaly",
                 partsObject: { numofParts: 1, parts: { Unison: {
                   chordNoteObject: [], order: 0, smallName: "U", selectedRange: [14, 21] } } },

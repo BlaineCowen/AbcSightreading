@@ -19,6 +19,7 @@
  */
 import { rhythms as catalogue } from "../resources/rhythms";
 import { containsRest } from "./selectable-rhythms";
+import { phrasingFrom, type Phrasing } from "./unison-melody";
 
 /**
  * Natural proportions for any selection: milder than TMEA's, since a
@@ -107,12 +108,14 @@ export interface ProportionsInput {
  *   choose their own moves.
  * - A rest's course `restBias`, then a step's new figure (at least Normal),
  *   then the reader's Less or More on top.
- * - Beat flow (`beatFlow`) on every sung line, whatever the source.
+ * - Beat flow (`beatFlow`) and a tune's shape (`phrasing`) on every sung
+ *   line, whatever the source.
  */
 export function unisonProportions(p: ProportionsInput): {
   rhythmBias?: Record<string, number>;
   intervalWeights?: number[];
   beatFlow?: boolean;
+  phrasing?: Phrasing;
 } {
   const natural = !p.rhythmOnly && (p.source === "free" || p.source === "ladder" || p.source === "course");
   const base = p.source === "tmea" ? p.tmeaRhythmBias ?? {} : natural ? NATURAL_RHYTHM_BIAS : {};
@@ -149,6 +152,9 @@ export function unisonProportions(p: ProportionsInput): {
     // after a sixteenth, an eighth rest after an easy beat, busy beats one at a
     // time: rhythm-generation.ts flowWeight). Not a rhythm-only drill.
     beatFlow: p.rhythmOnly ? undefined : true,
+    // Every sung line is written as a tune (unison-melody.ts); a TMEA level as
+    // its past melodies are, with nothing brought back.
+    phrasing: p.rhythmOnly ? undefined : p.source === "tmea" ? "audition" : "tune",
   };
 }
 
@@ -180,6 +186,7 @@ export function cleanProportionParams(params: Record<string, any>): void {
     params.intervalWeights = w.length && w.every((v: number | undefined) => v !== undefined) && w.some((v: number) => v > 0) ? w : undefined;
   }
   if (params.beatFlow !== undefined && params.beatFlow !== true) params.beatFlow = undefined;
+  if (params.phrasing !== undefined) params.phrasing = phrasingFrom(params.phrasing);
   for (const [k, lo, hi] of [["restBias", 0.001, 20], ["tieBias", 0.001, 50], ["centerPull", 0, 10]] as const) {
     if (params[k] !== undefined) params[k] = num(params[k], lo, hi);
   }
