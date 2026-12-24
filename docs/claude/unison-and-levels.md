@@ -575,6 +575,10 @@ and with phrasing, beside 338 folk tunes and the past TMEA melodies:
   all three (centerPull lightly: the shape does most of that work).
 - **Exact skips**: a returning bar can join two runs of eighths over a
   barline, so `capEighthRuns` runs again after the echo.
+- **A listed skip is part of the level.** The judge likes smooth lines, so
+  about 1 NYSSMA exercise in 1,400 came out with none of its listed skips
+  until `NO_SKIP_COST`; now none in 36,000. One green test run missed it:
+  after changing a weight, run the suite several times.
 - **The folk tunes are not in this project** and must not be: the collection
   (Essen, through music21) is for non-commercial use. Only counts are kept.
 - **Not changed: the page's default, do mi so with eighths.** With no

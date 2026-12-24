@@ -31,6 +31,7 @@
 import type { Chord } from "../types/ChordSet";
 import type { RhythmWithPattern } from "./types";
 import { isAllowedMove, type SkipPolicy } from "./skip-policy";
+import { skipCount } from "./unison-phrasing";
 import { figureCap, type ShortCaps } from "./short-note-skips";
 import { chords as ALL_CHORDS } from "../resources/chords";
 import { isQuestion, phraseHarmony, targetAt, tuneCost, type MelodyPlan } from "./unison-melody";
@@ -292,6 +293,8 @@ const TUNE_ENOUGH = 0.4;
 /** Where move sizes are asked for (TMEA): how much of the asked share of leaps a line is judged for, and how much more one is wanted than the weights say. */
 const LEAPS_KEPT = 0.8;
 const LEAP_PUSH = 1.5;
+/** Exact skips: what a line without a listed skip is charged, more than all the rest together. */
+const NO_SKIP_COST = 20;
 /** With a melody plan: how much a returning bar's own notes are wanted. */
 const SAME_WEIGHT = 14;
 const SEQUENCE_WEIGHT = 8;
@@ -447,7 +450,9 @@ export function writeProgressionLine(input: ProgressionLineInput): ProgressionLi
         if ((rhythm[i] as any).rest) return [];
         return [{ pitch: n.pitchValue, degree: mod7(n.degree), bar, held: i > 0 && figureCap(i, rhythm as any, shortCaps) === 0 }];
       });
-      const cost = tuneCost(sungNotes, melody, selected, span, leaps);
+      let cost = tuneCost(sungNotes, melody, selected, span, leaps);
+      // Listed skips are what the level drills: a line without one loses to any line with one.
+      if (policy.kind === "custom" && policy.moves.length && skipCount(sungNotes.map((n) => n.pitch)) === 0) cost += NO_SKIP_COST;
       if (!tune || cost < tune.cost) tune = { line, cost };
       if (cost <= TUNE_ENOUGH) break;
     }
